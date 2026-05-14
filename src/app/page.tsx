@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Show } from "@clerk/nextjs";
 import { Panel } from "@/components/ui/panel";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -13,23 +14,30 @@ export default function Home() {
             client, one conversation per task.
           </p>
 
-          <div className="flex flex-wrap gap-2">
-            <Link href="/login">
-              <Button type="button">Log in</Button>
-            </Link>
-            <Link href="/register">
-              <Button type="button">Register</Button>
-            </Link>
-            <Link href="/clients">
-              <Button type="button">Clients</Button>
-            </Link>
-            <Link href="/workspace/demo">
-              <Button type="button">Workspace · demo</Button>
-            </Link>
-            <Link href="/tasks/demo">
-              <Button type="button">Task · demo</Button>
-            </Link>
-          </div>
+          <Show when="signed-out">
+            <div className="flex flex-wrap gap-2">
+              <Link href="/login">
+                <Button type="button">Log in</Button>
+              </Link>
+              <Link href="/register">
+                <Button type="button">Register</Button>
+              </Link>
+            </div>
+          </Show>
+
+          <Show when="signed-in">
+            <div className="flex flex-wrap gap-2">
+              <Link href="/clients">
+                <Button type="button">Clients</Button>
+              </Link>
+              <Link href="/workspace/demo">
+                <Button type="button">Workspace · demo</Button>
+              </Link>
+              <Link href="/tasks/demo">
+                <Button type="button">Task · demo</Button>
+              </Link>
+            </div>
+          </Show>
 
           <div className="pt-2 border-t border-t-border-dark flex items-center justify-between">
             <span className="text-text-disabled">Theme</span>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { UserButton } from "@clerk/nextjs";
 import { TitleBar } from "@/components/ui/title-bar";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { BackButton, ForwardButton } from "@/components/ui/nav-buttons";
@@ -32,6 +33,9 @@ export default function DashboardLayout({
         <Link href="/clients" className="text-accent underline">
           Clients
         </Link>
+        <div className="ml-auto">
+          <UserButton />
+        </div>
       </div>
 
       <aside className="row-start-3 bg-surface border-r border-r-border-dark p-2 overflow-auto">
