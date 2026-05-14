@@ -200,34 +200,43 @@ hubspot-impl-app/
 │   └── workflows/
 │       └── deploy.yml
 │
-├── app/
-│   ├── (auth)/
-│   │   ├── login/
-│   │   └── register/
-│   ├── (dashboard)/
-│   │   ├── clients/
-│   │   ├── workspace/[id]/
-│   │   └── tasks/[id]/
-│   └── api/
-│       ├── hubspot/
-│       ├── claude/
-│       └── tasks/
+├── src/
+│   ├── app/
+│   │   ├── (auth)/
+│   │   │   ├── login/
+│   │   │   └── register/
+│   │   ├── (dashboard)/
+│   │   │   ├── clients/
+│   │   │   ├── workspace/[id]/
+│   │   │   └── tasks/[id]/
+│   │   └── api/
+│   │       ├── hubspot/
+│   │       ├── claude/
+│   │       └── tasks/
+│   │
+│   ├── components/
+│   │   ├── workspace/
+│   │   ├── chat/
+│   │   └── ui/
+│   │
+│   └── lib/
+│       ├── supabase.ts
+│       ├── hubspot.ts
+│       └── claude.ts
 │
-├── components/
-│   ├── workspace/
-│   ├── chat/
-│   └── ui/
-│
-├── lib/
-│   ├── supabase.ts
-│   ├── hubspot.ts
-│   └── claude.ts
-│
+├── public/             ← static assets
 ├── .env.example
 ├── .env.local          ← never commit this
 ├── .gitignore
+├── eslint.config.mjs
+├── next.config.ts
+├── package.json
+├── postcss.config.mjs
+├── tsconfig.json
 └── README.md
 ```
+
+Imports use the `@/*` alias, which resolves to `./src/*` (see `tsconfig.json`).
 
 ---
 
