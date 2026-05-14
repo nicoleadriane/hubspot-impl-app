@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { TitleBar } from "@/components/ui/title-bar";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { BackButton, ForwardButton } from "@/components/ui/nav-buttons";
 
 export default function DashboardLayout({
   children,
@@ -8,7 +9,7 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen grid grid-cols-[220px_1fr] grid-rows-[28px_1fr_20px] bg-bg">
+    <div className="min-h-screen grid grid-cols-[220px_1fr] grid-rows-[28px_auto_1fr_20px] bg-bg">
       <header className="col-span-2 row-start-1">
         <TitleBar
           actions={
@@ -21,7 +22,19 @@ export default function DashboardLayout({
         </TitleBar>
       </header>
 
-      <aside className="row-start-2 bg-surface border-r border-r-border-dark p-2 overflow-auto">
+      <div className="col-span-2 row-start-2 bg-surface border-b border-b-border-dark px-2 py-1 flex items-center gap-2 flex-wrap">
+        <BackButton />
+        <ForwardButton />
+        <span className="text-text-disabled mx-2">|</span>
+        <Link href="/" className="text-accent underline">
+          Home
+        </Link>
+        <Link href="/clients" className="text-accent underline">
+          Clients
+        </Link>
+      </div>
+
+      <aside className="row-start-3 bg-surface border-r border-r-border-dark p-2 overflow-auto">
         <nav className="flex flex-col gap-1">
           <SidebarLink href="/clients">Clients</SidebarLink>
           <SidebarLink href="/workspace/demo">Workspace · demo</SidebarLink>
@@ -29,9 +42,9 @@ export default function DashboardLayout({
         </nav>
       </aside>
 
-      <main className="row-start-2 p-4 overflow-auto">{children}</main>
+      <main className="row-start-3 p-4 overflow-auto">{children}</main>
 
-      <footer className="col-span-2 row-start-3 bg-surface border-t border-t-border-light px-2 text-[11px] flex items-center text-text-disabled">
+      <footer className="col-span-2 row-start-4 bg-surface border-t border-t-border-light px-2 text-[11px] flex items-center text-text-disabled">
         Ready
       </footer>
     </div>
