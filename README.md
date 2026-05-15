@@ -336,8 +336,8 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 ## Roadmap
 
 - [x] Project structure
-- [ ] Auth (Clerk)
-- [ ] Database schema (Supabase)
+- [x] Auth (Clerk)
+- [x] Database schema (Supabase) — see [SETUP_SUPABASE.md](SETUP_SUPABASE.md)
 - [ ] HubSpot OAuth + client import
 - [ ] Workspace UI
 - [ ] Task conversation with Claude
