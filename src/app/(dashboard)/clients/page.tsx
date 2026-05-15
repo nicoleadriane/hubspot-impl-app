@@ -1,6 +1,6 @@
 import { Panel } from "@/components/ui/panel";
-import { Button } from "@/components/ui/button";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { NewClientForm } from "./_components/new-client-form";
 
 async function loadClients() {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
@@ -25,12 +25,13 @@ export default async function ClientsPage() {
 
   return (
     <Panel title="Clients" className="w-full">
-      <div className="flex items-center justify-between mb-3">
-        <p className="text-text-disabled">
-          {error ? "Connection issue" : data?.length ? `${data.length} client(s)` : "No clients yet."}
-        </p>
-        <Button type="button">+ New client</Button>
+      <div className="mb-3 pb-3 border-b border-b-border-dark">
+        <NewClientForm />
       </div>
+
+      <p className="text-text-disabled mb-2">
+        {error ? "Connection issue" : data?.length ? `${data.length} client(s)` : "No clients yet."}
+      </p>
 
       {error && (
         <div className="mb-3 p-2 border border-warning text-warning bg-surface-raised">
