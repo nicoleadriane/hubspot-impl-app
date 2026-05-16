@@ -1,4 +1,4 @@
-// Manual TypeScript types matching supabase/migrations/0001_init.sql.
+// Manual TypeScript types matching the latest supabase/migrations/*.sql.
 // When the schema grows, replace with: `supabase gen types typescript`.
 
 export type UserRole = "admin" | "member" | "viewer";
@@ -43,10 +43,6 @@ export type Database = {
         Row: {
           id: string;
           name: string;
-          hubspot_portal_id: string | null;
-          hubspot_access_token: string | null;
-          hubspot_refresh_token: string | null;
-          hubspot_token_expires_at: string | null;
           created_by: string;
           created_at: string;
           updated_at: string;
@@ -54,10 +50,6 @@ export type Database = {
         Insert: {
           id?: string;
           name: string;
-          hubspot_portal_id?: string | null;
-          hubspot_access_token?: string | null;
-          hubspot_refresh_token?: string | null;
-          hubspot_token_expires_at?: string | null;
           created_by: string;
           created_at?: string;
           updated_at?: string;
@@ -65,10 +57,6 @@ export type Database = {
         Update: {
           id?: string;
           name?: string;
-          hubspot_portal_id?: string | null;
-          hubspot_access_token?: string | null;
-          hubspot_refresh_token?: string | null;
-          hubspot_token_expires_at?: string | null;
           created_by?: string;
           created_at?: string;
           updated_at?: string;
@@ -78,6 +66,52 @@ export type Database = {
             foreignKeyName: "clients_created_by_fkey";
             columns: ["created_by"];
             referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      hubspot_connections: {
+        Row: {
+          id: string;
+          workspace_id: string;
+          hub_id: string;
+          access_token: string;
+          refresh_token: string;
+          expires_at: string;
+          scopes: string;
+          last_refreshed_at: string;
+          revoked_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          workspace_id: string;
+          hub_id: string;
+          access_token: string;
+          refresh_token: string;
+          expires_at: string;
+          scopes: string;
+          last_refreshed_at?: string;
+          revoked_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          workspace_id?: string;
+          hub_id?: string;
+          access_token?: string;
+          refresh_token?: string;
+          expires_at?: string;
+          scopes?: string;
+          last_refreshed_at?: string;
+          revoked_at?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "hubspot_connections_workspace_id_fkey";
+            columns: ["workspace_id"];
+            referencedRelation: "workspaces";
             referencedColumns: ["id"];
           },
         ];
@@ -243,8 +277,16 @@ export type Database = {
         Args: Record<string, never>;
         Returns: string;
       };
+      is_workspace_owner: {
+        Args: { _workspace_id: string };
+        Returns: boolean;
+      };
       is_workspace_member: {
         Args: { _workspace_id: string };
+        Returns: boolean;
+      };
+      is_task_member: {
+        Args: { _task_id: string };
         Returns: boolean;
       };
     };

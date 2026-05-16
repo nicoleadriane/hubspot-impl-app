@@ -14,7 +14,7 @@ async function loadClients() {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("clients")
-    .select("id, name, hubspot_portal_id, created_at")
+    .select("id, name, created_at")
     .order("created_at", { ascending: false });
 
   return { data, error: error?.message ?? null };
@@ -43,7 +43,6 @@ export default async function ClientsPage() {
         <thead className="bg-surface">
           <tr>
             <Th>Name</Th>
-            <Th>HubSpot portal</Th>
             <Th>Created</Th>
           </tr>
         </thead>
@@ -52,14 +51,13 @@ export default async function ClientsPage() {
             data.map((c) => (
               <tr key={c.id} className="border-t border-border-dark">
                 <Td>{c.name}</Td>
-                <Td>{c.hubspot_portal_id ?? "—"}</Td>
                 <Td>{new Date(c.created_at).toLocaleDateString("pt-BR")}</Td>
               </tr>
             ))
           ) : (
             <tr>
               <td
-                colSpan={3}
+                colSpan={2}
                 className="p-4 text-center text-text-disabled border-t border-border-dark"
               >
                 No data
