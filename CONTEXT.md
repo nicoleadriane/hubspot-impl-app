@@ -33,12 +33,22 @@ One turn (user / assistant / system) inside a Task's Claude conversation. Immuta
 _Avoid_: Chat entry, conversation item
 
 **Portal**:
-The HubSpot side of a Client — identified by `hubspot_portal_id`. Connected via OAuth (not yet implemented). One Portal per Client.
+The HubSpot-side concept — a HubSpot customer's account on hubspot.com. Lives on HubSpot's servers, not ours. One Portal per Client.
 _Avoid_: HubSpot account, instance
+
+**Hub ID**:
+HubSpot's identifier for a Portal (called `portalId` in v1 of their API, `hubId` in v3). Stored as `hubspot_connections.hub_id`. The canonical column name in this project is `hub_id`.
+_Avoid_: portalId, portal_id
+
+**HubSpot Connection**:
+Our local record of the OAuth-authorized link between a Workspace and a Portal — one row in `hubspot_connections`. Owns the access/refresh tokens (encrypted at rest), expiry, scopes, and refresh metadata. One Connection per Workspace.
+_Avoid_: Portal connection, OAuth record, integration
 
 ## Relationships
 
-- A **Client** has exactly one **Workspace**.
+- A **Client** has exactly one **Workspace** (enforced by `UNIQUE (client_id)` + `trg_clients_create_workspace`).
+- A **Workspace** has at most one **HubSpot Connection** (enforced by `UNIQUE (workspace_id)` on `hubspot_connections`).
+- A **HubSpot Connection** binds a **Workspace** to a **Portal** (via `hub_id`).
 - A **Workspace** has one **Workspace Owner** and zero-or-more additional **Workspace Members**.
 - A **Workspace** has many **Tasks**.
 - A **Task** has many **Messages**.
@@ -54,6 +64,25 @@ These are the only places membership/ownership is computed. App code and RLS pol
 - `is_workspace_member(_workspace_id)` → caller is in `workspace_members` OR is the Owner.
 - `is_task_member(_task_id)` → caller is a Workspace Member of the Task's Workspace.
 
+## Operational invariants
+
+Rules that are not enforced by types or RLS but **must** hold for the system to be correct. Violating these is a bug, regardless of what the code allows.
+
+- **HubSpot tokens are AES-256-GCM ciphertext at rest.** `hubspot_connections.access_token` and `refresh_token` are written by `src/lib/crypto/token-cipher.ts` only. Never insert plaintext, never read these columns from the dashboard SQL editor expecting them to be readable.
+- **Encryption key lives in `HUBSPOT_TOKEN_ENCRYPTION_KEY`** (32 bytes, base64). Rotating this invalidates every existing HubSpot Connection — handle via re-OAuth, not in-place rewrite.
+- **`hubspot_connections` is service-role only.** RLS denies all access to `authenticated` and `anon`. App code reaches it via `createSupabaseAdminClient()` in `src/lib/supabase/admin.ts`. Server actions and Server Components must never use the regular server client to query this table.
+- **HubSpot OAuth uses the v3 endpoint** (`https://api.hubspot.com/oauth/v3/token`). The v1 endpoint is deprecated; do not use it even if older docs reference it.
+- **Workspace creation goes through the trigger.** Insertions into `workspaces` from app code are fallback-only; the canonical path is "insert client → trigger fires → workspace exists".
+
+## Deferred to prod hardening
+
+Known gaps that are acceptable for the current pre-prod stage but must be addressed before real customer data flows through the system:
+
+- **Refresh token rotation handler.** HubSpot may return a new `refresh_token` on every token refresh. `upsertHubspotConnection` covers the write path but no scheduled refresh job exists yet. When tokens approach `expires_at`, no code currently refreshes them.
+- **`invalid_grant` recovery.** When a refresh fails because the user revoked access on HubSpot's side, no code currently sets `revoked_at` or surfaces a re-auth prompt.
+- **Distributed token cache.** Decrypting tokens on every HubSpot API call is acceptable at low volume; at scale, an in-memory or Vercel KV cache keyed by `workspace_id` with TTL aligned to `expires_at` will be needed.
+- **Key rotation procedure.** No documented or tooled flow for rotating `HUBSPOT_TOKEN_ENCRYPTION_KEY`. A future migration helper will need to re-encrypt all rows with the new key.
+
 ## Example dialogue
 
 > **Dev:** "Can a **Workspace Member** delete a **Task** someone else created?"
@@ -66,3 +95,4 @@ These are the only places membership/ownership is computed. App code and RLS pol
 
 - "creator" was used loosely for both **Workspace Owner** and **Task** creator. Resolved: **Workspace Owner** is a named role with policy implications; "Task creator" is just the value of `tasks.created_by` with no separate predicate.
 - "member" historically meant only rows in `workspace_members`. Resolved: **Workspace Member** is the union with **Workspace Owner**; if you need to mean "explicitly added, not the owner", say "added member" or query `workspace_members` directly.
+- "portal" was used for both the remote HubSpot account and our local record of being connected to it. Resolved: **Portal** is remote-only (HubSpot's side); **HubSpot Connection** is our local row. Don't say "the workspace's portal" — say "the workspace's HubSpot Connection."
