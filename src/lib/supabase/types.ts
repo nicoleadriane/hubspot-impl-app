@@ -239,6 +239,52 @@ export type Database = {
           },
         ];
       };
+      workspace_context_files: {
+        Row: {
+          id: string;
+          workspace_id: string;
+          name: string;
+          mime_type: string;
+          size_bytes: number;
+          storage_path: string;
+          uploaded_by: string;
+          uploaded_at: string;
+        };
+        Insert: {
+          id?: string;
+          workspace_id: string;
+          name: string;
+          mime_type: string;
+          size_bytes: number;
+          storage_path: string;
+          uploaded_by: string;
+          uploaded_at?: string;
+        };
+        Update: {
+          id?: string;
+          workspace_id?: string;
+          name?: string;
+          mime_type?: string;
+          size_bytes?: number;
+          storage_path?: string;
+          uploaded_by?: string;
+          uploaded_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "workspace_context_files_workspace_id_fkey";
+            columns: ["workspace_id"];
+            referencedRelation: "workspaces";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workspace_context_files_uploaded_by_fkey";
+            columns: ["uploaded_by"];
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       messages: {
         Row: {
           id: string;

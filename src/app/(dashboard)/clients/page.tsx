@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Panel } from "@/components/ui/panel";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -126,7 +127,15 @@ export default async function ClientsPage({
           {data && data.length > 0 ? (
             data.map((c) => (
               <tr key={c.id} className="border-t border-border-dark">
-                <Td>{c.name}</Td>
+                <Td>
+                  {c.workspace_id ? (
+                    <Link href={`/workspace/${c.workspace_id}`} className="underline">
+                      {c.name}
+                    </Link>
+                  ) : (
+                    c.name
+                  )}
+                </Td>
                 <Td>
                   <ConnectHubspotButton
                     workspaceId={c.workspace_id}
