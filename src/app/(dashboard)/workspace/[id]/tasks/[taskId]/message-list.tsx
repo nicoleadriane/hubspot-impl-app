@@ -16,21 +16,31 @@ import type { StreamingToolCall } from "./use-chat";
 // preceding assistant turn via a tool_use_id → result lookup map, so each
 // "Claude turn" renders as a single visual unit (bubble + tool cards).
 //
-// During streaming, the in-progress assistant turn shows a text accumulator
-// and live ToolCards for any tools the server reported as executed.
+// Approvals come pre-paired from the Server Component (keyed by tool_use_id);
+// onApprove / onReject are global callbacks that send canned messages.
 // =============================================================================
 
 type Props = {
   messages: MessageRow[];
+  approvalsByToolUseId: Record<string, { expiresAt: string }>;
   streamingText: string;
   streamingToolCalls: StreamingToolCall[];
+  onApprove: () => void;
+  onReject: () => void;
 };
 
-export function MessageList({ messages, streamingText, streamingToolCalls }: Props) {
+export function MessageList({
+  messages,
+  approvalsByToolUseId,
+  streamingText,
+  streamingToolCalls,
+  onApprove,
+  onReject,
+}: Props) {
   const endRef = useRef<HTMLDivElement | null>(null);
 
-  // Build the lookup map once per messages change. Walks synthetic user
-  // rows, extracts tool_result blocks, indexes by tool_use_id.
+  // Build the tool_result lookup map once per messages change. Walks synthetic
+  // user rows, extracts tool_result blocks, indexes by tool_use_id.
   const toolResults: ToolResultLookup = useMemo(() => {
     const map: ToolResultLookup = new Map();
     for (const m of messages) {
@@ -62,11 +72,23 @@ export function MessageList({ messages, streamingText, streamingToolCalls }: Pro
       )}
 
       {messages.map((m) => (
-        <MessageBubble key={m.id} message={m} toolResults={toolResults} />
+        <MessageBubble
+          key={m.id}
+          message={m}
+          toolResults={toolResults}
+          approvalsByToolUseId={approvalsByToolUseId}
+          onApprove={onApprove}
+          onReject={onReject}
+        />
       ))}
 
       {(streamingText || streamingToolCalls.length > 0) && (
-        <StreamingTurn text={streamingText} toolCalls={streamingToolCalls} />
+        <StreamingTurn
+          text={streamingText}
+          toolCalls={streamingToolCalls}
+          onApprove={onApprove}
+          onReject={onReject}
+        />
       )}
 
       <div ref={endRef} />
@@ -77,9 +99,13 @@ export function MessageList({ messages, streamingText, streamingToolCalls }: Pro
 function StreamingTurn({
   text,
   toolCalls,
+  onApprove,
+  onReject,
 }: {
   text: string;
   toolCalls: StreamingToolCall[];
+  onApprove: () => void;
+  onReject: () => void;
 }) {
   return (
     <div className="flex flex-col items-start my-2 max-w-full">
@@ -100,6 +126,11 @@ function StreamingTurn({
               state={tc.status}
               result={tc.result}
               durationMs={tc.durationMs}
+              approval={
+                tc.pendingApproval
+                  ? { expiresAt: tc.pendingApproval.expiresAt, onApprove, onReject }
+                  : undefined
+              }
             />
           ))}
         </div>

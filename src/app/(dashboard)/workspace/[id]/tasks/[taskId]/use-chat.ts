@@ -26,9 +26,10 @@ export type StreamingToolCall = {
   toolUseId: string;
   name: string;
   input: unknown;
-  status: "running" | "success" | "error";
+  status: "running" | "success" | "error" | "pending_approval";
   result?: unknown;
   durationMs?: number;
+  pendingApproval?: { expiresAt: string };
 };
 
 export type UseChatOptions = {
@@ -154,16 +155,19 @@ export function useChat({ taskId, onDone }: UseChatOptions) {
             const input = e.input;
             const result = e.result;
             const durationMs = typeof e.durationMs === "number" ? e.durationMs : undefined;
+            const pendingRaw = e.pendingApproval as { expiresAt?: unknown } | undefined;
+            const pendingApproval =
+              pendingRaw && typeof pendingRaw.expiresAt === "string"
+                ? { expiresAt: pendingRaw.expiresAt }
+                : undefined;
+            const status: StreamingToolCall["status"] = isError
+              ? "error"
+              : pendingApproval
+                ? "pending_approval"
+                : "success";
             setStreamingToolCalls((prev) => [
               ...prev,
-              {
-                toolUseId,
-                name,
-                input,
-                status: isError ? "error" : "success",
-                result,
-                durationMs,
-              },
+              { toolUseId, name, input, status, result, durationMs, pendingApproval },
             ]);
             break;
           }

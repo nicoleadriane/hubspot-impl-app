@@ -3,16 +3,22 @@ import * as searchHubspotObjects from "./search-hubspot-objects";
 import * as getHubspotObject from "./get-hubspot-object";
 import * as listHubspotProperties from "./list-hubspot-properties";
 import * as updateClientContext from "./update-client-context";
+import * as createHubspotObject from "./create-hubspot-object";
+import * as updateHubspotObject from "./update-hubspot-object";
+import * as bulkUpsertHubspotObjects from "./bulk-upsert-hubspot-objects";
 import type { Tool, ToolContext } from "./types";
 
 // =============================================================================
-// Tool catalog (PR 3: 5 read-side tools). Write tools (create_/update_/
-// bulk_upsert_hubspot_objects) ship in PR 7.
+// Tool catalog (PR 7: 5 read + 3 write tools).
 //
 // buildToolCatalog binds the ToolContext as a closure into each tool's
 // execute(), so callers (chat loop) just pass tool_use input. Claude never
 // sees workspaceId, userId, or claudeMessageId — they're invisible to the
 // model side of the contract.
+//
+// Write tools route through the executor's dry-run/approval handshake; the
+// tool's own execute() branches on input.dry_run. See executor.ts and the
+// individual write-tool files for details.
 // =============================================================================
 
 const SOURCES: Array<{
@@ -24,6 +30,9 @@ const SOURCES: Array<{
   getHubspotObject,
   listHubspotProperties,
   updateClientContext,
+  createHubspotObject,
+  updateHubspotObject,
+  bulkUpsertHubspotObjects,
 ];
 
 export function buildToolCatalog(ctx: ToolContext): Tool[] {

@@ -1,17 +1,27 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 
 // =============================================================================
 // Visual representation of a single tool call (one tool_use + its matching
 // tool_result, or in-progress).
 //
-// PR 6 supports 3 states: "running" (server executing), "success", "error".
-// PR 7 will add "pending_approval" (dry-run preview waiting for the user)
-// and "expired" (>10min without action).
+// 5 states:
+//   - "running"          server still executing
+//   - "success"          read tool or approved write completed OK
+//   - "error"            tool returned is_error
+//   - "pending_approval" forced dry-run with a non-expired approval row
+//                        → renders [Aprovar] / [Rejeitar] buttons
+//   - "expired"          approval row passed its TTL (>10 min)
 // =============================================================================
 
-export type ToolCardState = "running" | "success" | "error";
+export type ToolCardState =
+  | "running"
+  | "success"
+  | "error"
+  | "pending_approval"
+  | "expired";
 
 type Props = {
   name: string;
@@ -19,9 +29,18 @@ type Props = {
   state: ToolCardState;
   result?: unknown;
   durationMs?: number;
+  // Required when state === "pending_approval".
+  approval?: {
+    expiresAt: string;
+    onApprove: () => void;
+    onReject: () => void;
+  };
 };
 
-const TONE: Record<ToolCardState, { titleBg: string; badge: string; label: string; icon: string }> = {
+const TONE: Record<
+  ToolCardState,
+  { titleBg: string; badge: string; label: string; icon: string }
+> = {
   running: {
     titleBg: "bg-surface-raised",
     badge: "text-text-disabled",
@@ -40,10 +59,26 @@ const TONE: Record<ToolCardState, { titleBg: string; badge: string; label: strin
     label: "erro",
     icon: "✗",
   },
+  pending_approval: {
+    titleBg: "bg-surface-raised border-b border-b-warning",
+    badge: "text-warning",
+    label: "aguardando aprovação",
+    icon: "⚠",
+  },
+  expired: {
+    titleBg: "bg-surface-raised",
+    badge: "text-text-disabled",
+    label: "preview expirou",
+    icon: "⌛",
+  },
 };
 
-export function ToolCard({ name, input, state, result, durationMs }: Props) {
-  const [expanded, setExpanded] = useState(false);
+export function ToolCard({ name, input, state, result, durationMs, approval }: Props) {
+  // Pending-approval and expired cards default to expanded so the preview is
+  // visible without an extra click.
+  const [expanded, setExpanded] = useState(
+    state === "pending_approval" || state === "expired",
+  );
   const tone = TONE[state];
 
   return (
@@ -60,7 +95,9 @@ export function ToolCard({ name, input, state, result, durationMs }: Props) {
           <span className="font-mono truncate">{name}</span>
         </span>
         <span className="flex items-center gap-2 text-text-disabled">
-          {durationMs != null && <span>{durationMs}ms</span>}
+          {durationMs != null && state !== "pending_approval" && state !== "expired" && (
+            <span>{durationMs}ms</span>
+          )}
           <span className={tone.badge}>{tone.label}</span>
           <span>{expanded ? "▾" : "▸"}</span>
         </span>
@@ -74,11 +111,30 @@ export function ToolCard({ name, input, state, result, durationMs }: Props) {
             </pre>
           </Section>
           {result !== undefined && (
-            <Section label="Resultado">
+            <Section label={state === "pending_approval" ? "Pré-visualização" : "Resultado"}>
               <pre className="whitespace-pre-wrap break-words font-mono text-[10px] max-h-64 overflow-y-auto">
                 {formatPayload(result)}
               </pre>
             </Section>
+          )}
+          {state === "pending_approval" && approval && (
+            <div className="pt-2 mt-1 border-t border-t-border-dark flex items-center gap-2">
+              <Button type="button" onClick={approval.onApprove}>
+                Aprovar
+              </Button>
+              <Button type="button" onClick={approval.onReject}>
+                Rejeitar
+              </Button>
+              <span className="text-[10px] text-text-disabled">
+                expira em {formatExpiresIn(approval.expiresAt)}
+              </span>
+            </div>
+          )}
+          {state === "expired" && (
+            <div className="pt-2 mt-1 border-t border-t-border-dark text-[10px] text-text-disabled">
+              Esta pré-visualização passou da janela de 10 minutos. Peça ao Claude
+              para refazer e gerar uma nova proposta.
+            </div>
           )}
         </div>
       )}
@@ -99,7 +155,6 @@ function formatPayload(payload: unknown): string {
   if (payload == null) return "";
   if (typeof payload === "string") {
     const trimmed = payload.trim();
-    // Try to pretty-print if the string looks like JSON.
     if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
       try {
         return JSON.stringify(JSON.parse(trimmed), null, 2);
@@ -114,4 +169,13 @@ function formatPayload(payload: unknown): string {
   } catch {
     return String(payload);
   }
+}
+
+function formatExpiresIn(iso: string): string {
+  const ms = new Date(iso).getTime() - Date.now();
+  if (ms <= 0) return "agora";
+  const minutes = Math.floor(ms / 60_000);
+  const seconds = Math.floor((ms % 60_000) / 1000);
+  if (minutes <= 0) return `${seconds}s`;
+  return `${minutes}min`;
 }

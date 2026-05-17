@@ -62,13 +62,21 @@ const MARKDOWN_COMPONENTS = {
   ),
 };
 
+type MessageBubbleProps = {
+  message: MessageRow;
+  toolResults: ToolResultLookup;
+  approvalsByToolUseId: Record<string, { expiresAt: string }>;
+  onApprove: () => void;
+  onReject: () => void;
+};
+
 export function MessageBubble({
   message,
   toolResults,
-}: {
-  message: MessageRow;
-  toolResults: ToolResultLookup;
-}) {
+  approvalsByToolUseId,
+  onApprove,
+  onReject,
+}: MessageBubbleProps) {
   if (message.synthetic) return null;
 
   const blocks: Block[] = Array.isArray(message.content) ? (message.content as Block[]) : [];
@@ -103,11 +111,8 @@ export function MessageBubble({
         <div className="w-full max-w-[80%] mt-1 space-y-1">
           {toolUseBlocks.map((tu) => {
             const match = toolResults.get(tu.id);
-            const state: ToolCardState = !match
-              ? "running"
-              : match.isError
-                ? "error"
-                : "success";
+            const approval = approvalsByToolUseId[tu.id];
+            const state = deriveToolCardState(match, approval);
             return (
               <ToolCard
                 key={tu.id}
@@ -116,6 +121,11 @@ export function MessageBubble({
                 state={state}
                 result={match?.content}
                 durationMs={match?.durationMs}
+                approval={
+                  state === "pending_approval" && approval
+                    ? { expiresAt: approval.expiresAt, onApprove, onReject }
+                    : undefined
+                }
               />
             );
           })}
@@ -127,6 +137,18 @@ export function MessageBubble({
       </div>
     </div>
   );
+}
+
+function deriveToolCardState(
+  match: { content: unknown; isError: boolean; durationMs?: number } | undefined,
+  approval: { expiresAt: string } | undefined,
+): ToolCardState {
+  if (approval) {
+    const expired = new Date(approval.expiresAt).getTime() <= Date.now();
+    return expired ? "expired" : "pending_approval";
+  }
+  if (!match) return "running";
+  return match.isError ? "error" : "success";
 }
 
 function formatTime(iso: string): string {

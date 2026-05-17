@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Panel } from "@/components/ui/panel";
 import { requireWorkspaceMember } from "@/lib/auth/require-workspace-member";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { hashToolInput } from "@/lib/claude/tools/hash";
 import { ChatClient } from "./chat-client";
 import type { MessageRow } from "./message-bubble";
 
@@ -36,11 +37,17 @@ export default async function TaskPage({
   const access = await requireWorkspaceMember(task.workspace_id);
   if (!access.ok) notFound();
 
-  const { data: messagesData } = await supabase
-    .from("messages")
-    .select("id, role, content, synthetic, created_at")
-    .eq("task_id", taskId)
-    .order("created_at", { ascending: true });
+  const [{ data: messagesData }, { data: pendingData }] = await Promise.all([
+    supabase
+      .from("messages")
+      .select("id, role, content, synthetic, created_at")
+      .eq("task_id", taskId)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("pending_write_approvals")
+      .select("claude_message_id, tool_name, input_hash, expires_at")
+      .eq("workspace_id", task.workspace_id),
+  ]);
 
   const messages: MessageRow[] = (messagesData ?? []).map((m) => ({
     id: m.id,
@@ -49,6 +56,35 @@ export default async function TaskPage({
     synthetic: m.synthetic,
     created_at: m.created_at,
   }));
+
+  // Pair every persisted tool_use block with a pending approval row (if any
+  // matches by claude_message_id + tool_name + canonical input hash). The
+  // hash is computed server-side so the client never needs canonicalization
+  // or crypto primitives — it just looks up by tool_use_id.
+  const approvalsByToolUseId: Record<string, { expiresAt: string }> = {};
+  if (pendingData && pendingData.length > 0) {
+    const approvalIndex = new Map<string, string>(); // key → expiresAt
+    for (const a of pendingData) {
+      approvalIndex.set(
+        approvalKey(a.claude_message_id, a.tool_name, a.input_hash),
+        a.expires_at,
+      );
+    }
+    for (const m of messages) {
+      if (m.role !== "assistant") continue;
+      const blocks = Array.isArray(m.content) ? (m.content as unknown[]) : [];
+      for (const raw of blocks) {
+        if (typeof raw !== "object" || raw === null) continue;
+        const b = raw as { type?: string; id?: unknown; name?: unknown; input?: unknown };
+        if (b.type !== "tool_use" || typeof b.id !== "string" || typeof b.name !== "string") continue;
+        const hash = hashToolInput(b.input);
+        const expiresAt = approvalIndex.get(approvalKey(m.id, b.name, hash));
+        if (expiresAt) {
+          approvalsByToolUseId[b.id] = { expiresAt };
+        }
+      }
+    }
+  }
 
   return (
     <div className="space-y-3 w-full max-w-4xl">
@@ -77,7 +113,15 @@ export default async function TaskPage({
         )}
       </Panel>
 
-      <ChatClient taskId={task.id} messages={messages} />
+      <ChatClient
+        taskId={task.id}
+        messages={messages}
+        approvalsByToolUseId={approvalsByToolUseId}
+      />
     </div>
   );
+}
+
+function approvalKey(messageId: string, toolName: string, hash: string): string {
+  return `${messageId}${toolName}${hash}`;
 }
