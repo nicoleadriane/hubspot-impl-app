@@ -1,345 +1,701 @@
-// Manual TypeScript types matching the latest supabase/migrations/*.sql.
-// When the schema grows, replace with: `supabase gen types typescript`.
-
-export type UserRole = "admin" | "member" | "viewer";
-export type WorkspaceMemberRole = "editor" | "viewer";
-export type TaskStatus = "open" | "in_progress" | "done" | "archived";
-export type MessageRole = "user" | "assistant" | "system";
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.5"
+  }
   public: {
     Tables: {
-      users: {
+      audit_log: {
         Row: {
-          id: string;
-          email: string;
-          name: string | null;
-          avatar_url: string | null;
-          role: UserRole;
-          created_at: string;
-          updated_at: string;
-        };
+          claude_message_id: string | null
+          duration_ms: number | null
+          executed_at: string
+          id: string
+          input: Json
+          is_error: boolean
+          result: Json | null
+          tool_name: string
+          user_id: string
+          workspace_id: string
+        }
         Insert: {
-          id: string;
-          email: string;
-          name?: string | null;
-          avatar_url?: string | null;
-          role?: UserRole;
-          created_at?: string;
-          updated_at?: string;
-        };
+          claude_message_id?: string | null
+          duration_ms?: number | null
+          executed_at?: string
+          id?: string
+          input: Json
+          is_error?: boolean
+          result?: Json | null
+          tool_name: string
+          user_id: string
+          workspace_id: string
+        }
         Update: {
-          id?: string;
-          email?: string;
-          name?: string | null;
-          avatar_url?: string | null;
-          role?: UserRole;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
+          claude_message_id?: string | null
+          duration_ms?: number | null
+          executed_at?: string
+          id?: string
+          input?: Json
+          is_error?: boolean
+          result?: Json | null
+          tool_name?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_log_claude_message_id_fkey"
+            columns: ["claude_message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_log_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      claude_usage_metrics: {
+        Row: {
+          cache_creation_input_tokens: number
+          cache_read_input_tokens: number
+          created_at: string
+          id: string
+          input_tokens: number
+          message_id: string | null
+          model: string
+          output_tokens: number
+          stop_reason: string | null
+          task_id: string | null
+          workspace_id: string
+        }
+        Insert: {
+          cache_creation_input_tokens?: number
+          cache_read_input_tokens?: number
+          created_at?: string
+          id?: string
+          input_tokens: number
+          message_id?: string | null
+          model: string
+          output_tokens: number
+          stop_reason?: string | null
+          task_id?: string | null
+          workspace_id: string
+        }
+        Update: {
+          cache_creation_input_tokens?: number
+          cache_read_input_tokens?: number
+          created_at?: string
+          id?: string
+          input_tokens?: number
+          message_id?: string | null
+          model?: string
+          output_tokens?: number
+          stop_reason?: string | null
+          task_id?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "claude_usage_metrics_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "claude_usage_metrics_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "claude_usage_metrics_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clients: {
         Row: {
-          id: string;
-          name: string;
-          created_by: string;
-          created_at: string;
-          updated_at: string;
-        };
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+          updated_at: string
+        }
         Insert: {
-          id?: string;
-          name: string;
-          created_by: string;
-          created_at?: string;
-          updated_at?: string;
-        };
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+          updated_at?: string
+        }
         Update: {
-          id?: string;
-          name?: string;
-          created_by?: string;
-          created_at?: string;
-          updated_at?: string;
-        };
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+          updated_at?: string
+        }
         Relationships: [
           {
-            foreignKeyName: "clients_created_by_fkey";
-            columns: ["created_by"];
-            referencedRelation: "users";
-            referencedColumns: ["id"];
+            foreignKeyName: "clients_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
           },
-        ];
-      };
+        ]
+      }
       hubspot_connections: {
         Row: {
-          id: string;
-          workspace_id: string;
-          hub_id: string;
-          hub_domain: string | null;
-          access_token: string;
-          refresh_token: string;
-          expires_at: string;
-          scopes: string;
-          last_refreshed_at: string;
-          revoked_at: string | null;
-          created_at: string;
-        };
+          access_token: string
+          created_at: string
+          expires_at: string
+          hub_domain: string | null
+          hub_id: string
+          id: string
+          last_refreshed_at: string
+          refresh_token: string
+          revoked_at: string | null
+          scopes: string
+          workspace_id: string
+        }
         Insert: {
-          id?: string;
-          workspace_id: string;
-          hub_id: string;
-          hub_domain?: string | null;
-          access_token: string;
-          refresh_token: string;
-          expires_at: string;
-          scopes: string;
-          last_refreshed_at?: string;
-          revoked_at?: string | null;
-          created_at?: string;
-        };
+          access_token: string
+          created_at?: string
+          expires_at: string
+          hub_domain?: string | null
+          hub_id: string
+          id?: string
+          last_refreshed_at?: string
+          refresh_token: string
+          revoked_at?: string | null
+          scopes: string
+          workspace_id: string
+        }
         Update: {
-          id?: string;
-          workspace_id?: string;
-          hub_id?: string;
-          hub_domain?: string | null;
-          access_token?: string;
-          refresh_token?: string;
-          expires_at?: string;
-          scopes?: string;
-          last_refreshed_at?: string;
-          revoked_at?: string | null;
-          created_at?: string;
-        };
+          access_token?: string
+          created_at?: string
+          expires_at?: string
+          hub_domain?: string | null
+          hub_id?: string
+          id?: string
+          last_refreshed_at?: string
+          refresh_token?: string
+          revoked_at?: string | null
+          scopes?: string
+          workspace_id?: string
+        }
         Relationships: [
           {
-            foreignKeyName: "hubspot_connections_workspace_id_fkey";
-            columns: ["workspace_id"];
-            referencedRelation: "workspaces";
-            referencedColumns: ["id"];
+            foreignKeyName: "hubspot_connections_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
           },
-        ];
-      };
-      workspaces: {
-        Row: {
-          id: string;
-          client_id: string;
-          name: string;
-          context: string | null;
-          created_by: string;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          client_id: string;
-          name: string;
-          context?: string | null;
-          created_by: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          client_id?: string;
-          name?: string;
-          context?: string | null;
-          created_by?: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "workspaces_client_id_fkey";
-            columns: ["client_id"];
-            referencedRelation: "clients";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "workspaces_created_by_fkey";
-            columns: ["created_by"];
-            referencedRelation: "users";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      workspace_members: {
-        Row: {
-          workspace_id: string;
-          user_id: string;
-          role: WorkspaceMemberRole;
-          added_at: string;
-        };
-        Insert: {
-          workspace_id: string;
-          user_id: string;
-          role?: WorkspaceMemberRole;
-          added_at?: string;
-        };
-        Update: {
-          workspace_id?: string;
-          user_id?: string;
-          role?: WorkspaceMemberRole;
-          added_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "workspace_members_workspace_id_fkey";
-            columns: ["workspace_id"];
-            referencedRelation: "workspaces";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "workspace_members_user_id_fkey";
-            columns: ["user_id"];
-            referencedRelation: "users";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      tasks: {
-        Row: {
-          id: string;
-          workspace_id: string;
-          title: string;
-          status: TaskStatus;
-          created_by: string;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          workspace_id: string;
-          title: string;
-          status?: TaskStatus;
-          created_by: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          workspace_id?: string;
-          title?: string;
-          status?: TaskStatus;
-          created_by?: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "tasks_workspace_id_fkey";
-            columns: ["workspace_id"];
-            referencedRelation: "workspaces";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "tasks_created_by_fkey";
-            columns: ["created_by"];
-            referencedRelation: "users";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      workspace_context_files: {
-        Row: {
-          id: string;
-          workspace_id: string;
-          name: string;
-          mime_type: string;
-          size_bytes: number;
-          storage_path: string;
-          uploaded_by: string;
-          uploaded_at: string;
-        };
-        Insert: {
-          id?: string;
-          workspace_id: string;
-          name: string;
-          mime_type: string;
-          size_bytes: number;
-          storage_path: string;
-          uploaded_by: string;
-          uploaded_at?: string;
-        };
-        Update: {
-          id?: string;
-          workspace_id?: string;
-          name?: string;
-          mime_type?: string;
-          size_bytes?: number;
-          storage_path?: string;
-          uploaded_by?: string;
-          uploaded_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "workspace_context_files_workspace_id_fkey";
-            columns: ["workspace_id"];
-            referencedRelation: "workspaces";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "workspace_context_files_uploaded_by_fkey";
-            columns: ["uploaded_by"];
-            referencedRelation: "users";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
+        ]
+      }
       messages: {
         Row: {
-          id: string;
-          task_id: string;
-          role: MessageRole;
-          content: string;
-          attachments: unknown;
-          created_at: string;
-        };
+          attachments: Json
+          content: Json
+          created_at: string
+          id: string
+          metadata: Json | null
+          role: string
+          synthetic: boolean
+          task_id: string
+        }
         Insert: {
-          id?: string;
-          task_id: string;
-          role: MessageRole;
-          content: string;
-          attachments?: unknown;
-          created_at?: string;
-        };
+          attachments?: Json
+          content: Json
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          role: string
+          synthetic?: boolean
+          task_id: string
+        }
         Update: {
-          id?: string;
-          task_id?: string;
-          role?: MessageRole;
-          content?: string;
-          attachments?: unknown;
-          created_at?: string;
-        };
+          attachments?: Json
+          content?: Json
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          role?: string
+          synthetic?: boolean
+          task_id?: string
+        }
         Relationships: [
           {
-            foreignKeyName: "messages_task_id_fkey";
-            columns: ["task_id"];
-            referencedRelation: "tasks";
-            referencedColumns: ["id"];
+            foreignKeyName: "messages_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
           },
-        ];
-      };
-    };
-    Views: Record<never, never>;
+        ]
+      }
+      pending_write_approvals: {
+        Row: {
+          claude_message_id: string
+          created_at: string
+          expires_at: string
+          id: string
+          input_hash: string
+          tool_name: string
+          workspace_id: string
+        }
+        Insert: {
+          claude_message_id: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          input_hash: string
+          tool_name: string
+          workspace_id: string
+        }
+        Update: {
+          claude_message_id?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          input_hash?: string
+          tool_name?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pending_write_approvals_claude_message_id_fkey"
+            columns: ["claude_message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pending_write_approvals_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tasks: {
+        Row: {
+          created_at: string
+          created_by: string
+          description: string | null
+          id: string
+          status: string
+          title: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          description?: string | null
+          id?: string
+          status?: string
+          title: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          id?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tasks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      users: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          email: string
+          id: string
+          name: string | null
+          role: string
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          email: string
+          id: string
+          name?: string | null
+          role?: string
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          email?: string
+          id?: string
+          name?: string | null
+          role?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      workspace_context_files: {
+        Row: {
+          anthropic_file_id: string | null
+          anthropic_uploaded_at: string | null
+          id: string
+          mime_type: string
+          name: string
+          size_bytes: number
+          storage_path: string
+          uploaded_at: string
+          uploaded_by: string
+          workspace_id: string
+        }
+        Insert: {
+          anthropic_file_id?: string | null
+          anthropic_uploaded_at?: string | null
+          id?: string
+          mime_type: string
+          name: string
+          size_bytes: number
+          storage_path: string
+          uploaded_at?: string
+          uploaded_by: string
+          workspace_id: string
+        }
+        Update: {
+          anthropic_file_id?: string | null
+          anthropic_uploaded_at?: string | null
+          id?: string
+          mime_type?: string
+          name?: string
+          size_bytes?: number
+          storage_path?: string
+          uploaded_at?: string
+          uploaded_by?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_context_files_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workspace_context_files_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workspace_members: {
+        Row: {
+          added_at: string
+          role: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          added_at?: string
+          role?: string
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          added_at?: string
+          role?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workspace_members_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workspace_rate_limits: {
+        Row: {
+          reset_hour_at: string
+          reset_minute_at: string
+          workspace_id: string
+          writes_this_hour: number
+          writes_this_minute: number
+        }
+        Insert: {
+          reset_hour_at?: string
+          reset_minute_at?: string
+          workspace_id: string
+          writes_this_hour?: number
+          writes_this_minute?: number
+        }
+        Update: {
+          reset_hour_at?: string
+          reset_minute_at?: string
+          workspace_id?: string
+          writes_this_hour?: number
+          writes_this_minute?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_rate_limits_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workspaces: {
+        Row: {
+          client_id: string
+          context: string | null
+          context_updated_at: string | null
+          context_updated_by_message_id: string | null
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          client_id: string
+          context?: string | null
+          context_updated_at?: string | null
+          context_updated_by_message_id?: string | null
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          context?: string | null
+          context_updated_at?: string | null
+          context_updated_by_message_id?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspaces_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workspaces_context_updated_by_message_id_fkey"
+            columns: ["context_updated_by_message_id"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workspaces_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
     Functions: {
-      current_clerk_user_id: {
-        Args: Record<string, never>;
-        Returns: string;
-      };
-      is_workspace_owner: {
-        Args: { _workspace_id: string };
-        Returns: boolean;
-      };
-      is_workspace_member: {
-        Args: { _workspace_id: string };
-        Returns: boolean;
-      };
-      is_task_member: {
-        Args: { _task_id: string };
-        Returns: boolean;
-      };
-    };
-    Enums: Record<never, never>;
-    CompositeTypes: Record<never, never>;
-  };
-};
+      current_clerk_user_id: { Args: never; Returns: string }
+      is_task_member: { Args: { _task_id: string }; Returns: boolean }
+      is_workspace_member: { Args: { _workspace_id: string }; Returns: boolean }
+      is_workspace_owner: { Args: { _workspace_id: string }; Returns: boolean }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const
