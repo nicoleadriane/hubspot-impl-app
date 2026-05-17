@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { getToolResultMap } from "@/lib/claude/message-blocks";
 import {
   MARKDOWN_COMPONENTS,
   MessageBubble,
@@ -40,21 +41,15 @@ export function MessageList({
 }: Props) {
   const endRef = useRef<HTMLDivElement | null>(null);
 
-  // Build the tool_result lookup map once per messages change. Walks synthetic
-  // user rows, extracts tool_result blocks, indexes by tool_use_id.
+  // Walks synthetic user rows for their tool_result blocks, indexed by
+  // tool_use_id so MessageBubble can merge them into the preceding assistant
+  // turn at render time.
   const toolResults: ToolResultLookup = useMemo(() => {
     const map: ToolResultLookup = new Map();
     for (const m of messages) {
       if (m.role !== "user" || !m.synthetic) continue;
-      const blocks = Array.isArray(m.content) ? (m.content as unknown[]) : [];
-      for (const raw of blocks) {
-        if (typeof raw !== "object" || raw === null) continue;
-        const b = raw as { type?: string; tool_use_id?: unknown; content?: unknown; is_error?: unknown };
-        if (b.type !== "tool_result" || typeof b.tool_use_id !== "string") continue;
-        map.set(b.tool_use_id, {
-          content: b.content,
-          isError: b.is_error === true,
-        });
+      for (const [id, block] of getToolResultMap(m.content)) {
+        map.set(id, { content: block.content, isError: block.is_error === true });
       }
     }
     return map;

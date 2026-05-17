@@ -9,6 +9,7 @@ import {
 import { buildSystemPrompt, type BuildSystemPromptInput } from "./system-prompt";
 import { buildToolCatalog, getToolDefinitions } from "./tools";
 import { executeToolUse } from "./tools/executor";
+import { getServerToolUses, getToolUses, getWebSearchResults } from "./message-blocks";
 import { persistUsage } from "./usage-metrics";
 
 // =============================================================================
@@ -177,9 +178,7 @@ export async function runChatLoop(input: RunChatLoopInput): Promise<void> {
 
     // Tool use round: execute each tool_use block in parallel. ctx carries
     // the assistant message id (audit_log + update_client_context need it).
-    const toolUseBlocks = finalMessage.content.filter(
-      (b): b is Anthropic.Messages.ToolUseBlock => b.type === "tool_use",
-    );
+    const toolUseBlocks = getToolUses(finalMessage.content);
 
     const ctx = { workspaceId, userId, claudeMessageId: assistantRow.id };
     const catalog = buildToolCatalog(ctx);
@@ -262,18 +261,14 @@ async function auditServerToolUses(input: {
 }): Promise<void> {
   const { finalMessage, ctx, emit } = input;
 
-  const serverUses = finalMessage.content.filter(
-    (b): b is Anthropic.Messages.ServerToolUseBlock => b.type === "server_tool_use",
-  );
+  const serverUses = getServerToolUses(finalMessage.content);
   if (serverUses.length === 0) return;
 
+  const searchResults = getWebSearchResults(finalMessage.content);
   const admin = createSupabaseAdminClient();
 
   for (const use of serverUses) {
-    const resultBlock = finalMessage.content.find(
-      (b): b is Anthropic.Messages.WebSearchToolResultBlock =>
-        b.type === "web_search_tool_result" && b.tool_use_id === use.id,
-    );
+    const resultBlock = searchResults.find((r) => r.tool_use_id === use.id);
 
     // result.content shape: array of WebSearchResultBlock on success, or a
     // single WebSearchToolResultError on failure (has error_code field).
@@ -282,8 +277,9 @@ async function auditServerToolUses(input: {
       rawResult !== undefined &&
       !Array.isArray(rawResult) &&
       typeof rawResult === "object" &&
+      rawResult !== null &&
       "type" in rawResult &&
-      rawResult.type === "web_search_tool_result_error";
+      (rawResult as { type?: unknown }).type === "web_search_tool_result_error";
 
     const { error: auditErr } = await admin.from("audit_log").insert({
       workspace_id: ctx.workspaceId,

@@ -2,6 +2,12 @@
 
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import {
+  getServerToolUses,
+  getTextBlocks,
+  getToolUses,
+  getWebSearchResults,
+} from "@/lib/claude/message-blocks";
 import { ToolCard, type ToolCardState } from "./tool-card";
 
 // =============================================================================
@@ -30,14 +36,6 @@ export type ToolResultLookup = Map<
   string,
   { content: unknown; isError: boolean; durationMs?: number }
 >;
-
-type Block =
-  | { type: "text"; text: string }
-  | { type: "tool_use"; id: string; name: string; input: unknown }
-  | { type: "tool_result"; tool_use_id: string; content: unknown; is_error?: boolean }
-  | { type: "document"; source: unknown }
-  | { type: "server_tool_use"; id: string; name: string; input: unknown }
-  | { type: "web_search_tool_result"; tool_use_id: string; content: unknown };
 
 export const MARKDOWN_COMPONENTS = {
   // All Claude-generated links open in a new tab. The chat is the user's
@@ -94,19 +92,11 @@ export function MessageBubble({
 }: MessageBubbleProps) {
   if (message.synthetic) return null;
 
-  const blocks: Block[] = Array.isArray(message.content) ? (message.content as Block[]) : [];
   const isUser = message.role === "user";
-  const textBlocks = blocks.filter((b): b is Extract<Block, { type: "text" }> => b.type === "text");
-  const toolUseBlocks = blocks.filter(
-    (b): b is Extract<Block, { type: "tool_use" }> => b.type === "tool_use",
-  );
-  const serverToolUseBlocks = blocks.filter(
-    (b): b is Extract<Block, { type: "server_tool_use" }> => b.type === "server_tool_use",
-  );
-  const webSearchResults = blocks.filter(
-    (b): b is Extract<Block, { type: "web_search_tool_result" }> =>
-      b.type === "web_search_tool_result",
-  );
+  const textBlocks = getTextBlocks(message.content);
+  const toolUseBlocks = getToolUses(message.content);
+  const serverToolUseBlocks = getServerToolUses(message.content);
+  const webSearchResults = getWebSearchResults(message.content);
 
   const align = isUser ? "items-end" : "items-start";
   const bubbleTone = isUser

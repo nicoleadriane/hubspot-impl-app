@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireWorkspaceMember } from "@/lib/auth/require-workspace-member";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { loadWorkspaceBundle } from "@/lib/workspace/load-workspace-bundle";
 import {
   findTemplate,
   formatToday,
@@ -54,9 +54,6 @@ export async function renderPromptTemplateAction(input: {
   const template = findTemplate(input.templateId);
   if (!template) return { ok: false, error: `Template desconhecido: ${input.templateId}.` };
 
-  const access = await requireWorkspaceMember(input.workspaceId);
-  if (!access.ok) return { ok: false, error: "Sem permissão para este workspace." };
-
   // Validate required parameters before paying for DB roundtrips.
   for (const def of template.parameters ?? []) {
     if (!def.required) continue;
@@ -68,30 +65,15 @@ export async function renderPromptTemplateAction(input: {
     if (empty) return { ok: false, error: `Parâmetro obrigatório ausente: ${def.label}.` };
   }
 
-  const supabase = await createSupabaseServerClient();
-  const { data: client } = await supabase
-    .from("clients")
-    .select("name")
-    .eq("id", access.workspace.client_id)
-    .maybeSingle();
-
-  // hubspot_connections is service-role only (CONTEXT.md invariant).
-  const admin = createSupabaseAdminClient();
-  const { data: hsConn } = await admin
-    .from("hubspot_connections")
-    .select("hub_domain, revoked_at")
-    .eq("workspace_id", input.workspaceId)
-    .maybeSingle();
-  const hubDomain =
-    hsConn && !hsConn.revoked_at && hsConn.hub_domain
-      ? hsConn.hub_domain
-      : "(não conectado)";
+  const result = await loadWorkspaceBundle({ workspaceId: input.workspaceId });
+  if (!result.ok) return { ok: false, error: "Sem permissão para este workspace." };
+  const { user, bundle } = result;
 
   const autoVars: AutoVars = {
-    client_name: client?.name ?? access.workspace.name,
-    hub_domain: hubDomain,
+    client_name: bundle.client?.name ?? bundle.workspace.name,
+    hub_domain: bundle.hubspot?.hub_domain ?? "(não conectado)",
     today: formatToday(),
-    user_name: access.user.name ?? access.user.email,
+    user_name: user.name ?? user.email,
   };
 
   const rendered = renderTemplate(template, {

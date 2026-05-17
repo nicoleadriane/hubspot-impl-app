@@ -1,9 +1,7 @@
 import type { NextRequest } from "next/server";
 import type Anthropic from "@anthropic-ai/sdk";
-import { requireUser } from "@/lib/auth/require-user";
-import { requireWorkspaceMember } from "@/lib/auth/require-workspace-member";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { loadWorkspaceBundle } from "@/lib/workspace/load-workspace-bundle";
 import { runChatLoop, type ChatEvent } from "@/lib/claude/chat";
 
 // =============================================================================
@@ -47,11 +45,6 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
   }
   const userMetadata = extractMetadata(body);
 
-  const userResult = await requireUser();
-  if (!userResult.ok) {
-    return new Response("Não autenticado.", { status: 401 });
-  }
-
   const supabase = await createSupabaseServerClient();
   const { data: task } = await supabase
     .from("tasks")
@@ -62,35 +55,16 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
     return new Response("Task não encontrada.", { status: 404 });
   }
 
-  const wsResult = await requireWorkspaceMember(task.workspace_id);
-  if (!wsResult.ok) {
+  const bundleResult = await loadWorkspaceBundle({ workspaceId: task.workspace_id });
+  if (!bundleResult.ok) {
+    if (bundleResult.reason === "not_signed_in") {
+      return new Response("Não autenticado.", { status: 401 });
+    }
     return new Response("Acesso negado.", {
-      status: wsResult.reason === "forbidden" ? 403 : 404,
+      status: bundleResult.reason === "forbidden" ? 403 : 404,
     });
   }
-
-  // hubspot_connections is service-role only (see CONTEXT.md invariants).
-  const admin = createSupabaseAdminClient();
-  const { data: hsConn } = await admin
-    .from("hubspot_connections")
-    .select("hub_id, hub_domain, revoked_at")
-    .eq("workspace_id", task.workspace_id)
-    .maybeSingle();
-  const portalActive = hsConn && !hsConn.revoked_at;
-
-  // Fresh client name (workspaces.name is snapshotted at creation by the
-  // trigger and can drift if the client was renamed afterwards).
-  const { data: client } = await supabase
-    .from("clients")
-    .select("name")
-    .eq("id", wsResult.workspace.client_id)
-    .maybeSingle();
-
-  const { data: contextFiles } = await supabase
-    .from("workspace_context_files")
-    .select("id, name, mime_type, size_bytes")
-    .eq("workspace_id", task.workspace_id)
-    .order("uploaded_at", { ascending: false });
+  const { user, bundle } = bundleResult;
 
   const { data: existingMessages } = await supabase
     .from("messages")
@@ -151,17 +125,17 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
 
       try {
         await runChatLoop({
-          workspaceId: task.workspace_id,
-          userId: userResult.user.id,
+          workspaceId: bundle.workspace.id,
+          userId: user.id,
           taskId: task.id,
           systemPromptInput: {
             workspace: {
-              id: wsResult.workspace.id,
-              clientName: client?.name ?? wsResult.workspace.name,
-              hubDomain: portalActive ? hsConn!.hub_domain : null,
-              hubId: portalActive ? hsConn!.hub_id : null,
-              context: wsResult.workspace.context ?? "",
-              contextUpdatedAt: wsResult.workspace.context_updated_at,
+              id: bundle.workspace.id,
+              clientName: bundle.client?.name ?? bundle.workspace.name,
+              hubDomain: bundle.hubspot?.hub_domain ?? null,
+              hubId: bundle.hubspot?.hub_id ?? null,
+              context: bundle.workspace.context ?? "",
+              contextUpdatedAt: bundle.workspace.context_updated_at,
             },
             task: {
               id: task.id,
@@ -170,7 +144,7 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
               description: task.description,
               createdAt: task.created_at,
             },
-            contextFiles: (contextFiles ?? []).map((f) => ({
+            contextFiles: bundle.contextFiles.map((f) => ({
               id: f.id,
               name: f.name,
               mimeType: f.mime_type,
