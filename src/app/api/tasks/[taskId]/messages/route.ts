@@ -77,6 +77,14 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
     .maybeSingle();
   const portalActive = hsConn && !hsConn.revoked_at;
 
+  // Fresh client name (workspaces.name is snapshotted at creation by the
+  // trigger and can drift if the client was renamed afterwards).
+  const { data: client } = await supabase
+    .from("clients")
+    .select("name")
+    .eq("id", wsResult.workspace.client_id)
+    .maybeSingle();
+
   const { data: contextFiles } = await supabase
     .from("workspace_context_files")
     .select("id, name, mime_type, size_bytes")
@@ -147,7 +155,7 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
           systemPromptInput: {
             workspace: {
               id: wsResult.workspace.id,
-              clientName: wsResult.workspace.name,
+              clientName: client?.name ?? wsResult.workspace.name,
               hubDomain: portalActive ? hsConn!.hub_domain : null,
               hubId: portalActive ? hsConn!.hub_id : null,
               context: wsResult.workspace.context ?? "",

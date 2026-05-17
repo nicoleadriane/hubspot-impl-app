@@ -25,7 +25,10 @@ export type ChatPhase = "idle" | "sending" | "streaming" | "error";
 export type StreamingToolCall = {
   toolUseId: string;
   name: string;
-  status: "running" | "done" | "error";
+  input: unknown;
+  status: "running" | "success" | "error";
+  result?: unknown;
+  durationMs?: number;
 };
 
 export type UseChatOptions = {
@@ -148,9 +151,19 @@ export function useChat({ taskId, onDone }: UseChatOptions) {
             const toolUseId = e.tool_use_id as string;
             const name = e.name as string;
             const isError = Boolean(e.is_error);
+            const input = e.input;
+            const result = e.result;
+            const durationMs = typeof e.durationMs === "number" ? e.durationMs : undefined;
             setStreamingToolCalls((prev) => [
               ...prev,
-              { toolUseId, name, status: isError ? "error" : "done" },
+              {
+                toolUseId,
+                name,
+                input,
+                status: isError ? "error" : "success",
+                result,
+                durationMs,
+              },
             ]);
             break;
           }

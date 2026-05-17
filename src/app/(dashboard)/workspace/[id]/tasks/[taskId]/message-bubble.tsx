@@ -2,21 +2,34 @@
 
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { ToolCard, type ToolCardState } from "./tool-card";
 
 // =============================================================================
-// Renders a single persisted message row. PR 5 supports:
-//   - text bubbles (user + assistant) with markdown
-//   - tool_use placeholder line ("[Ferramenta: name]") — proper cards in PR 6
-//   - synthetic tool_result rows as collapsed "[Ferramentas executadas]"
+// Renders a single persisted message row.
+//
+// Behaviour:
+//   - synthetic rows (tool_result wrappers): not rendered here — they merge
+//     into the preceding assistant turn via the toolResults lookup map.
+//   - user bubbles: blue, right-aligned, markdown allowed.
+//   - assistant turns: gray bubble for text + ToolCard list below for each
+//     tool_use block. The card state comes from the looked-up tool_result.
+//
+// Markdown tables wrap in an overflow-x scroll container so wide HubSpot
+// schemas don't bleed past the bubble width.
 // =============================================================================
 
 export type MessageRow = {
   id: string;
   role: "user" | "assistant" | "system";
-  content: unknown; // jsonb: array of Anthropic content blocks
+  content: unknown;
   synthetic: boolean;
   created_at: string;
 };
+
+export type ToolResultLookup = Map<
+  string,
+  { content: unknown; isError: boolean; durationMs?: number }
+>;
 
 type Block =
   | { type: "text"; text: string }
@@ -24,64 +37,96 @@ type Block =
   | { type: "tool_result"; tool_use_id: string; content: unknown; is_error?: boolean }
   | { type: "document"; source: unknown };
 
-export function MessageBubble({ message }: { message: MessageRow }) {
+const MARKDOWN_COMPONENTS = {
+  table: ({ children, ...props }: React.ComponentProps<"table">) => (
+    <div className="overflow-x-auto -mx-1 my-1">
+      <table {...props} className="border-collapse">
+        {children}
+      </table>
+    </div>
+  ),
+  th: ({ children, ...props }: React.ComponentProps<"th">) => (
+    <th {...props} className="border border-border-dark px-2 py-1 bg-surface text-left">
+      {children}
+    </th>
+  ),
+  td: ({ children, ...props }: React.ComponentProps<"td">) => (
+    <td {...props} className="border border-border-dark px-2 py-1 align-top">
+      {children}
+    </td>
+  ),
+  code: ({ children, ...props }: React.ComponentProps<"code">) => (
+    <code {...props} className="font-mono text-[11px] bg-surface-raised px-1">
+      {children}
+    </code>
+  ),
+};
+
+export function MessageBubble({
+  message,
+  toolResults,
+}: {
+  message: MessageRow;
+  toolResults: ToolResultLookup;
+}) {
+  if (message.synthetic) return null;
+
   const blocks: Block[] = Array.isArray(message.content) ? (message.content as Block[]) : [];
-
-  if (message.synthetic) {
-    // PR 5 placeholder for tool_result rows; PR 6 replaces with proper cards.
-    const toolNames = blocks
-      .filter((b): b is Extract<Block, { type: "tool_result" }> => b.type === "tool_result")
-      .length;
-    return (
-      <div className="text-[11px] text-text-disabled italic px-2 py-1 my-1 bg-surface-raised border border-border-dark">
-        Ferramentas executadas ({toolNames}) — cards detalhados chegam no próximo release.
-      </div>
-    );
-  }
-
   const isUser = message.role === "user";
-  const align = isUser ? "ml-auto" : "mr-auto";
-  const tone = isUser
+  const textBlocks = blocks.filter((b): b is Extract<Block, { type: "text" }> => b.type === "text");
+  const toolUseBlocks = blocks.filter(
+    (b): b is Extract<Block, { type: "tool_use" }> => b.type === "tool_use",
+  );
+
+  const align = isUser ? "items-end" : "items-start";
+  const bubbleTone = isUser
     ? "bg-accent text-accent-text"
     : "bg-surface text-text-primary";
 
   return (
-    <div className={`max-w-[80%] ${align} my-2`}>
-      <div
-        className={`${tone} px-3 py-2 border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark outline outline-1 outline-border-darker`}
-      >
-        {blocks.map((block, i) => (
-          <BlockRender key={i} block={block} />
-        ))}
-      </div>
+    <div className={`flex flex-col ${align} my-2 max-w-full`}>
+      {textBlocks.length > 0 && (
+        <div
+          className={`max-w-[80%] ${bubbleTone} px-3 py-2 border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark outline outline-1 outline-border-darker`}
+        >
+          {textBlocks.map((block, i) => (
+            <div key={i} className="prose-chat text-[13px] leading-snug">
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+                {block.text}
+              </ReactMarkdown>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {toolUseBlocks.length > 0 && (
+        <div className="w-full max-w-[80%] mt-1 space-y-1">
+          {toolUseBlocks.map((tu) => {
+            const match = toolResults.get(tu.id);
+            const state: ToolCardState = !match
+              ? "running"
+              : match.isError
+                ? "error"
+                : "success";
+            return (
+              <ToolCard
+                key={tu.id}
+                name={tu.name}
+                input={tu.input}
+                state={state}
+                result={match?.content}
+                durationMs={match?.durationMs}
+              />
+            );
+          })}
+        </div>
+      )}
+
       <div className="text-[10px] text-text-disabled mt-0.5 px-1">
         {isUser ? "você" : "Claude"} · {formatTime(message.created_at)}
       </div>
     </div>
   );
-}
-
-function BlockRender({ block }: { block: Block }) {
-  switch (block.type) {
-    case "text":
-      return (
-        <div className="prose-chat text-[13px] leading-snug">
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>{block.text}</ReactMarkdown>
-        </div>
-      );
-    case "tool_use":
-      return (
-        <div className="text-[11px] text-text-disabled italic mt-1">
-          ↳ chamando ferramenta: <span className="font-mono">{block.name}</span>
-        </div>
-      );
-    case "tool_result":
-    case "document":
-      // Tool_result blocks live in synthetic user messages and are rendered
-      // by the synthetic placeholder above. Document blocks are PDF
-      // attachments — silent here; Claude has the file in context.
-      return null;
-  }
 }
 
 function formatTime(iso: string): string {
