@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Panel } from "@/components/ui/panel";
 import { requireWorkspaceMember } from "@/lib/auth/require-workspace-member";
@@ -7,6 +8,13 @@ import { listContextFiles } from "@/lib/workspace-context/list-context-files";
 import { ConnectHubspotButton } from "../../clients/_components/connect-hubspot-button";
 import { UploadContextForm } from "./_components/upload-context-form";
 import { DeleteContextButton } from "./_components/delete-context-button";
+
+const TASK_STATUS_LABEL: Record<string, string> = {
+  open: "Aberta",
+  in_progress: "Em andamento",
+  done: "Concluída",
+  archived: "Arquivada",
+};
 
 type Params = { id: string };
 
@@ -25,7 +33,7 @@ export default async function WorkspacePage({
   const { workspace } = access;
 
   const supabase = await createSupabaseServerClient();
-  const [{ data: client }, hubspotStatus, contextResult] = await Promise.all([
+  const [{ data: client }, hubspotStatus, contextResult, { data: tasks }] = await Promise.all([
     supabase
       .from("clients")
       .select("id, name")
@@ -33,6 +41,11 @@ export default async function WorkspacePage({
       .maybeSingle(),
     getHubspotConnectionStatus(workspace.id),
     listContextFiles({ workspaceId: workspace.id }),
+    supabase
+      .from("tasks")
+      .select("id, title, status, created_at")
+      .eq("workspace_id", workspace.id)
+      .order("created_at", { ascending: false }),
   ]);
 
   const contextFiles = contextResult.ok ? contextResult.data : [];
@@ -49,6 +62,39 @@ export default async function WorkspacePage({
 
       <Panel title="Portal HubSpot">
         <ConnectHubspotButton workspaceId={workspace.id} status={hubspotStatus} />
+      </Panel>
+
+      <Panel title="Tasks">
+        <div className="flex items-center justify-between mb-3">
+          <p className="text-text-disabled text-[11px]">
+            Cada task é uma conversa com Claude focada num pedaço da implementação.
+          </p>
+          <Link
+            href={`/workspace/${workspace.id}/tasks/new`}
+            className="text-[11px] text-accent underline"
+          >
+            + Nova task
+          </Link>
+        </div>
+        {!tasks || tasks.length === 0 ? (
+          <p className="text-text-disabled text-[12px]">Nenhuma task ainda.</p>
+        ) : (
+          <ul className="space-y-1">
+            {tasks.map((t) => (
+              <li key={t.id}>
+                <Link
+                  href={`/workspace/${workspace.id}/tasks/${t.id}`}
+                  className="flex items-center justify-between gap-3 px-2 py-1 hover:bg-surface-raised border border-transparent hover:border-border-dark"
+                >
+                  <span className="text-[12px]">{t.title}</span>
+                  <span className="text-[10px] text-text-disabled">
+                    {TASK_STATUS_LABEL[t.status] ?? t.status}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </Panel>
 
       <Panel title="Contexto compartilhado">
