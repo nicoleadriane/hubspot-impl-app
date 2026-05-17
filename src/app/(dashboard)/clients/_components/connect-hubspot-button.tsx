@@ -5,6 +5,18 @@ type Props = {
   status: HubspotConnectionStatus;
 };
 
+// PT-BR relative time, server-rendered. Coarse enough to be stable across renders.
+function formatRelative(past: Date, now: Date = new Date()): string {
+  const diffSec = Math.max(0, Math.floor((now.getTime() - past.getTime()) / 1000));
+  if (diffSec < 60) return "agora";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `há ${diffMin} min`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `há ${diffHr} h`;
+  const diffDay = Math.floor(diffHr / 24);
+  return `há ${diffDay} d`;
+}
+
 export function ConnectHubspotButton({ workspaceId, status }: Props) {
   if (!workspaceId) {
     return <span className="text-text-disabled">—</span>;
@@ -14,15 +26,16 @@ export function ConnectHubspotButton({ workspaceId, status }: Props) {
 
   if (status.state === "connected") {
     return (
-      <span className="font-mono">
-        <span aria-hidden>✓</span> Hub {status.hubId}
+      <span className="font-mono" title={`Hub ID ${status.hubId}`}>
+        <span aria-hidden>✓</span> {status.hubDomain ?? `Hub ${status.hubId}`}{" "}
+        <span className="text-text-disabled">· verificado {formatRelative(status.lastRefreshedAt)}</span>
       </span>
     );
   }
 
   if (status.state === "revoked") {
     return (
-      <span>
+      <span title={status.hubDomain ?? `Hub ID ${status.hubId}`}>
         <span className="text-warning">
           <span aria-hidden>⚠</span> Revoked
         </span>{" "}

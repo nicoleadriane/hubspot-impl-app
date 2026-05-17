@@ -75,6 +75,7 @@ export type Database = {
           id: string;
           workspace_id: string;
           hub_id: string;
+          hub_domain: string | null;
           access_token: string;
           refresh_token: string;
           expires_at: string;
@@ -87,6 +88,7 @@ export type Database = {
           id?: string;
           workspace_id: string;
           hub_id: string;
+          hub_domain?: string | null;
           access_token: string;
           refresh_token: string;
           expires_at: string;
@@ -99,6 +101,7 @@ export type Database = {
           id?: string;
           workspace_id?: string;
           hub_id?: string;
+          hub_domain?: string | null;
           access_token?: string;
           refresh_token?: string;
           expires_at?: string;

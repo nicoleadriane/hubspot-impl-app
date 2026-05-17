@@ -50,6 +50,7 @@ export async function GET(req: NextRequest) {
   try {
     await upsertHubspotConnection(verified.workspaceId, {
       hubId: String(hubInfo.hub_id),
+      hubDomain: hubInfo.hub_domain,
       accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token,
       expiresAt: new Date(Date.now() + tokens.expires_in * 1000),

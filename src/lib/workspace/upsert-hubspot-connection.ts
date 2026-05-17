@@ -3,6 +3,7 @@ import { encrypt } from "@/lib/crypto/token-cipher";
 
 export type HubspotTokens = {
   hubId: string;
+  hubDomain: string;
   accessToken: string;
   refreshToken: string;
   expiresAt: Date;
@@ -31,6 +32,7 @@ export async function upsertHubspotConnection(
       {
         workspace_id: workspaceId,
         hub_id: tokens.hubId,
+        hub_domain: tokens.hubDomain,
         access_token: encrypt(tokens.accessToken),
         refresh_token: encrypt(tokens.refreshToken),
         expires_at: tokens.expiresAt.toISOString(),

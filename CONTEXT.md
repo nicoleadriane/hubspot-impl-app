@@ -41,8 +41,16 @@ HubSpot's identifier for a Portal (called `portalId` in v1 of their API, `hubId`
 _Avoid_: portalId, portal_id
 
 **HubSpot Connection**:
-Our local record of the OAuth-authorized link between a Workspace and a Portal — one row in `hubspot_connections`. Owns the access/refresh tokens (encrypted at rest), expiry, scopes, and refresh metadata. One Connection per Workspace.
+Our local record of the OAuth-authorized link between a Workspace and a Portal — one row in `hubspot_connections`. Owns the access/refresh tokens (encrypted at rest), expiry, scopes, `hub_domain` (human-readable portal identifier), and refresh metadata. One Connection per Workspace.
 _Avoid_: Portal connection, OAuth record, integration
+
+**Workspace Context File**:
+A file attached to a Workspace (Word, Excel, CSV, MD, TXT, PDF, transcription) that all Tasks in the Workspace can read. Lives in Supabase Storage; metadata in `workspace_context_files`. Curated by any Workspace Member.
+_Avoid_: Asset, attachment, document
+
+**Context Catalog**:
+The listing of all Workspace Context Files of a Workspace, injected into a Task's Claude conversation as part of the system prompt so the model can decide which to read.
+_Avoid_: Knowledge base, file list
 
 ## Relationships
 
@@ -76,16 +84,22 @@ Rules that are not enforced by types or RLS but **must** hold for the system to 
 - **OAuth scopes have two sources of truth** that must stay in sync: `hubspot/implementation-app/src/app/app-hsmeta.json` (used by `hs project upload`) and `src/lib/hubspot/scopes.ts` (sent in the authorize URL). Changing one without the other = silent drift; HubSpot will deny scopes the app didn't register.
 - **OAuth state cookie** is HMAC-SHA256 signed (`OAUTH_STATE_SECRET`), TTL 10 minutes, SameSite=Lax, single-use (cleared on callback). Carries `workspaceId` + a CSRF nonce. Verified with `timingSafeEqual` against the nonce returned by HubSpot in `?state=`. **Distinct key from `HUBSPOT_TOKEN_ENCRYPTION_KEY`** — different crypto primitive (HMAC vs AES-GCM), separate rotation lifecycle.
 - **OAuth callback error codes** the UI must map (PT-BR): `access_denied`, `invalid_grant`, `state_mismatch`, `forbidden`, `missing_workspace`, `persist_failed`. Unknown codes fall through to a generic message.
+- **HubSpot API calls go through `hubspotFetch`** in [src/lib/hubspot/api.ts](src/lib/hubspot/api.ts). It applies proactive token refresh (5-minute buffer before `expires_at`), a single 401 safety-net retry, and normalizes failures into the `ApiError` discriminated union (`not_connected | reconnect_required | not_found | rate_limited | hubspot_error | network_error`). New endpoint functions live in sibling files in `src/lib/hubspot/` and accept a single-object input — that contract lets each be wrapped as a Claude tool with ~6 lines when the task slice lands.
+- **Token refresh acquires a per-process lock** keyed by `workspace_id` (`Map<workspaceId, Promise<void>>` in `api.ts`). Concurrent callers wait on one in-flight refresh instead of racing. The lock is per-process; multi-instance deployments would race across processes — see Deferred to prod hardening.
+- **Authorization seam** lives in [src/lib/auth/](src/lib/auth/). `requireUser` resolves the Clerk user and reconciles the `users` row; `requireWorkspaceOwner` mirrors the SQL predicate `is_workspace_owner`. Server actions and routes that gate on Workspace Owner go through `requireWorkspaceOwner` — no inline Clerk+Supabase+compare elsewhere.
 
 ## Deferred to prod hardening
 
 Known gaps that are acceptable for the current pre-prod stage but must be addressed before real customer data flows through the system:
 
-- **Refresh token rotation handler.** HubSpot may return a new `refresh_token` on every token refresh. `upsertHubspotConnection` covers the write path but no scheduled refresh job exists yet. When tokens approach `expires_at`, no code currently refreshes them.
-- **`invalid_grant` recovery.** When a refresh fails because the user revoked access on HubSpot's side, no code currently sets `revoked_at` or surfaces a re-auth prompt.
+- **Distributed refresh lock.** Current lock is per-process (`Map<workspaceId, Promise>` in [api.ts](src/lib/hubspot/api.ts)). Multi-instance Railway scale-out would let two processes refresh the same token simultaneously, with one losing the rotated `refresh_token` race. Fix: Redis or Postgres advisory lock keyed by `workspace_id`. Becomes urgent the moment we add a second instance.
 - **Distributed token cache.** Decrypting tokens on every HubSpot API call is acceptable at low volume; at scale, an in-memory or Vercel KV cache keyed by `workspace_id` with TTL aligned to `expires_at` will be needed.
 - **Key rotation procedure.** No documented or tooled flow for rotating `HUBSPOT_TOKEN_ENCRYPTION_KEY`. A future migration helper will need to re-encrypt all rows with the new key.
 - **Supabase API key migration.** We use the legacy `anon` / `service_role` JWT keys. Supabase deprecated this format and offers `sb_publishable_…` / `sb_secret_…` as replacements; the legacy keys work until end of 2026. Migration requires updating env var values (and possibly names — e.g. `SUPABASE_SERVICE_ROLE_KEY` → `SUPABASE_SECRET_KEY`) plus verifying `createSupabaseAdminClient()` still bypasses RLS with the new format (per docs, the new `sb_secret_…` key authorizes via the same built-in `service_role` Postgres role, so RLS bypass behavior is preserved). Defer until either (a) end-of-2026 deadline approaches, or (b) a security audit demands the newer keys' improved revocation/rotation story.
+
+Resolved:
+- ~~Refresh token rotation handler~~ — `refreshHubspotToken` in [src/lib/hubspot/refresh-token.ts](src/lib/hubspot/refresh-token.ts) persists any rotated `refresh_token`. `hubspotFetch` triggers refresh proactively (5-min buffer) and on 401 safety-net retry.
+- ~~`invalid_grant` recovery~~ — `refreshHubspotToken` sets `revoked_at` when HubSpot returns the RFC 6749 `invalid_grant` error, which surfaces "Reconnect" on the next status read.
 
 ## Example dialogue
 
