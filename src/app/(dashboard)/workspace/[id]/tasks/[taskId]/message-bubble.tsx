@@ -35,7 +35,9 @@ type Block =
   | { type: "text"; text: string }
   | { type: "tool_use"; id: string; name: string; input: unknown }
   | { type: "tool_result"; tool_use_id: string; content: unknown; is_error?: boolean }
-  | { type: "document"; source: unknown };
+  | { type: "document"; source: unknown }
+  | { type: "server_tool_use"; id: string; name: string; input: unknown }
+  | { type: "web_search_tool_result"; tool_use_id: string; content: unknown };
 
 const MARKDOWN_COMPONENTS = {
   table: ({ children, ...props }: React.ComponentProps<"table">) => (
@@ -85,6 +87,13 @@ export function MessageBubble({
   const toolUseBlocks = blocks.filter(
     (b): b is Extract<Block, { type: "tool_use" }> => b.type === "tool_use",
   );
+  const serverToolUseBlocks = blocks.filter(
+    (b): b is Extract<Block, { type: "server_tool_use" }> => b.type === "server_tool_use",
+  );
+  const webSearchResults = blocks.filter(
+    (b): b is Extract<Block, { type: "web_search_tool_result" }> =>
+      b.type === "web_search_tool_result",
+  );
 
   const align = isUser ? "items-end" : "items-start";
   const bubbleTone = isUser
@@ -107,7 +116,7 @@ export function MessageBubble({
         </div>
       )}
 
-      {toolUseBlocks.length > 0 && (
+      {(toolUseBlocks.length > 0 || serverToolUseBlocks.length > 0) && (
         <div className="w-full max-w-[80%] mt-1 space-y-1">
           {toolUseBlocks.map((tu) => {
             const match = toolResults.get(tu.id);
@@ -126,6 +135,22 @@ export function MessageBubble({
                     ? { expiresAt: approval.expiresAt, onApprove, onReject }
                     : undefined
                 }
+              />
+            );
+          })}
+          {serverToolUseBlocks.map((stu) => {
+            // Hosted tool result lives in the SAME message content array,
+            // paired by tool_use_id. No synthetic row, no approval handshake.
+            const result = webSearchResults.find((r) => r.tool_use_id === stu.id);
+            const isError = isServerToolError(result?.content);
+            const state: ToolCardState = !result ? "running" : isError ? "error" : "success";
+            return (
+              <ToolCard
+                key={stu.id}
+                name={stu.name}
+                input={stu.input}
+                state={state}
+                result={result?.content}
               />
             );
           })}
@@ -149,6 +174,17 @@ function deriveToolCardState(
   }
   if (!match) return "running";
   return match.isError ? "error" : "success";
+}
+
+function isServerToolError(content: unknown): boolean {
+  return (
+    content !== undefined &&
+    !Array.isArray(content) &&
+    typeof content === "object" &&
+    content !== null &&
+    "type" in content &&
+    (content as { type?: unknown }).type === "web_search_tool_result_error"
+  );
 }
 
 function formatTime(iso: string): string {

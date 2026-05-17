@@ -14,10 +14,11 @@ export function NewTaskForm({ workspaceId }: { workspaceId: string }) {
       <input type="hidden" name="workspaceId" value={workspaceId} />
 
       <label className="block">
-        <span className="text-[11px] mb-1 block">Título</span>
+        <span className="text-[11px] mb-1 block">
+          Título <span className="text-text-disabled">(opcional — gerado do escopo se vazio)</span>
+        </span>
         <input
           name="title"
-          required
           maxLength={100}
           placeholder="ex: Auditar duplicatas de contatos"
           className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker"
@@ -26,7 +27,7 @@ export function NewTaskForm({ workspaceId }: { workspaceId: string }) {
       </label>
 
       <label className="block">
-        <span className="text-[11px] mb-1 block">Escopo (opcional)</span>
+        <span className="text-[11px] mb-1 block">Escopo</span>
         <textarea
           name="description"
           rows={6}

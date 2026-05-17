@@ -34,6 +34,16 @@ import { persistUsage } from "./usage-metrics";
 // is generous for legitimate audits + planning that still need to terminate.
 const MAX_TOOL_ROUNDS = 25;
 
+// Hosted web_search tool (plan D6i). Executed by Anthropic's infra, not our
+// server. We still log every search to audit_log by intercepting the
+// server_tool_use + web_search_tool_result blocks in the assistant turn.
+// max_uses caps the per-request cost; persona guidance keeps usage targeted.
+const WEB_SEARCH_TOOL: Anthropic.Messages.WebSearchTool20250305 = {
+  type: "web_search_20250305",
+  name: "web_search",
+  max_uses: 5,
+};
+
 export type ChatEvent =
   | Anthropic.Messages.RawMessageStreamEvent // pass-through SDK events
   | {
@@ -71,7 +81,12 @@ export async function runChatLoop(input: RunChatLoopInput): Promise<void> {
     // update_client_context tool firing in the same loop) reflect on the
     // next turn. Rebuild is cheap; system blocks are referenced, not deep-copied.
     const systemBlocks = applySystemPromptCacheMarkers(buildSystemPrompt(systemPromptInput));
-    const tools = applyToolsCacheMarker(getToolDefinitions());
+    // Local tools first, then web_search. Cache marker lands on web_search
+    // (the last entry) so the full set is cached together.
+    const tools = applyToolsCacheMarker<Anthropic.Messages.ToolUnion>([
+      ...getToolDefinitions(),
+      WEB_SEARCH_TOOL,
+    ]);
     const cachedMessages = applyMessageHistoryCacheMarker(messages);
 
     let finalMessage: Anthropic.Messages.Message;
@@ -140,6 +155,15 @@ export async function runChatLoop(input: RunChatLoopInput): Promise<void> {
       model: DEFAULT_MODEL,
       usage: finalMessage.usage,
       stopReason: finalMessage.stop_reason,
+    });
+
+    // Audit hosted server-tool calls (web_search). Anthropic ran them, but
+    // we still want a row per call alongside our local tool audit log so
+    // the operator dashboard sees the full picture in one place.
+    await auditServerToolUses({
+      finalMessage,
+      ctx: { workspaceId, userId, claudeMessageId: assistantRow.id },
+      emit,
     });
 
     // Append assistant turn to in-memory messages for the next iteration
@@ -224,4 +248,64 @@ export async function runChatLoop(input: RunChatLoopInput): Promise<void> {
     code: "max_tool_rounds_exceeded",
     message: `Loop atingiu ${MAX_TOOL_ROUNDS} rodadas sem terminar. Encerrando para evitar runaway.`,
   });
+}
+
+// Intercepts hosted tool calls (web_search) in the assistant turn for audit
+// log + UI parity with our local tools. Anthropic emits server_tool_use +
+// web_search_tool_result blocks in finalMessage.content; we pair them by
+// tool_use_id, persist to audit_log, and emit a synthetic tool_executed
+// event so the chat UI renders the search alongside other tool cards.
+async function auditServerToolUses(input: {
+  finalMessage: Anthropic.Messages.Message;
+  ctx: { workspaceId: string; userId: string; claudeMessageId: string };
+  emit: (event: ChatEvent) => void;
+}): Promise<void> {
+  const { finalMessage, ctx, emit } = input;
+
+  const serverUses = finalMessage.content.filter(
+    (b): b is Anthropic.Messages.ServerToolUseBlock => b.type === "server_tool_use",
+  );
+  if (serverUses.length === 0) return;
+
+  const admin = createSupabaseAdminClient();
+
+  for (const use of serverUses) {
+    const resultBlock = finalMessage.content.find(
+      (b): b is Anthropic.Messages.WebSearchToolResultBlock =>
+        b.type === "web_search_tool_result" && b.tool_use_id === use.id,
+    );
+
+    // result.content shape: array of WebSearchResultBlock on success, or a
+    // single WebSearchToolResultError on failure (has error_code field).
+    const rawResult = resultBlock?.content;
+    const isError =
+      rawResult !== undefined &&
+      !Array.isArray(rawResult) &&
+      typeof rawResult === "object" &&
+      "type" in rawResult &&
+      rawResult.type === "web_search_tool_result_error";
+
+    const { error: auditErr } = await admin.from("audit_log").insert({
+      workspace_id: ctx.workspaceId,
+      user_id: ctx.userId,
+      tool_name: use.name,
+      input: use.input as never,
+      result: rawResult as never,
+      is_error: isError,
+      claude_message_id: ctx.claudeMessageId,
+    });
+    if (auditErr) {
+      console.error("[audit_log] server_tool_use insert failed:", auditErr.message);
+    }
+
+    emit({
+      type: "tool_executed",
+      tool_use_id: use.id,
+      name: use.name,
+      input: use.input,
+      result: rawResult,
+      is_error: isError,
+      durationMs: 0, // server-side; we don't have Anthropic's timing
+    });
+  }
 }
