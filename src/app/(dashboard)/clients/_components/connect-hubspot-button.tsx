@@ -28,7 +28,14 @@ export function ConnectHubspotButton({ workspaceId, status }: Props) {
     return (
       <span className="font-mono" title={`Hub ID ${status.hubId}`}>
         <span aria-hidden>✓</span> {status.hubDomain ?? `Hub ${status.hubId}`}{" "}
-        <span className="text-text-disabled">· verificado {formatRelative(status.lastRefreshedAt)}</span>
+        <span className="text-text-disabled">· verificado {formatRelative(status.lastRefreshedAt)}</span>{" "}
+        <a
+          href={authorizeUrl}
+          className="text-text-disabled underline text-[10px] ml-1"
+          title="Re-autorizar para atualizar escopos OAuth (necessário se a lista de scopes mudou)"
+        >
+          [reconectar]
+        </a>
       </span>
     );
   }

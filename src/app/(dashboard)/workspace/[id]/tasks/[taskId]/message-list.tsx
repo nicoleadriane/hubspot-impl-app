@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
+  MARKDOWN_COMPONENTS,
   MessageBubble,
   type MessageRow,
   type ToolResultLookup,
@@ -112,7 +113,9 @@ function StreamingTurn({
       {text && (
         <div className="max-w-[80%] bg-surface text-text-primary px-3 py-2 border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark outline outline-1 outline-border-darker">
           <div className="prose-chat text-[13px] leading-snug">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+              {text}
+            </ReactMarkdown>
           </div>
         </div>
       )}

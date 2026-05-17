@@ -29,3 +29,24 @@ export async function createClient(
   revalidatePath("/clients");
   return { ok: true };
 }
+
+export type DeleteClientResult = { ok: boolean; error?: string };
+
+// Deletes a client and (via ON DELETE CASCADE on workspaces.client_id) the
+// entire object graph: workspace, tasks, messages, context files, hubspot
+// connection, pending approvals, audit log, usage metrics. RLS restricts
+// this to clients.created_by = current user, mirroring clients_delete_creator
+// in migration 0001.
+export async function deleteClientAction(input: {
+  clientId: string;
+}): Promise<DeleteClientResult> {
+  const userResult = await requireUser();
+  if (!userResult.ok) return { ok: false, error: "Não autenticado." };
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.from("clients").delete().eq("id", input.clientId);
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/clients");
+  return { ok: true };
+}

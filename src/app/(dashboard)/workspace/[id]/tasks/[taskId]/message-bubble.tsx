@@ -39,7 +39,20 @@ type Block =
   | { type: "server_tool_use"; id: string; name: string; input: unknown }
   | { type: "web_search_tool_result"; tool_use_id: string; content: unknown };
 
-const MARKDOWN_COMPONENTS = {
+export const MARKDOWN_COMPONENTS = {
+  // All Claude-generated links open in a new tab. The chat is the user's
+  // primary surface; navigating away mid-conversation breaks the flow.
+  a: ({ children, href, ...props }: React.ComponentProps<"a">) => (
+    <a
+      {...props}
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-accent underline"
+    >
+      {children}
+    </a>
+  ),
   table: ({ children, ...props }: React.ComponentProps<"table">) => (
     <div className="overflow-x-auto -mx-1 my-1">
       <table {...props} className="border-collapse">

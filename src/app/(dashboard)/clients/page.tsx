@@ -7,6 +7,7 @@ import {
 } from "@/lib/workspace/get-hubspot-connection-status";
 import { NewClientForm } from "./_components/new-client-form";
 import { ConnectHubspotButton } from "./_components/connect-hubspot-button";
+import { DeleteClientButton } from "./_components/delete-client-button";
 
 type ClientRow = {
   id: string;
@@ -121,6 +122,7 @@ export default async function ClientsPage({
             <Th>Name</Th>
             <Th>HubSpot</Th>
             <Th>Created</Th>
+            <Th>Ações</Th>
           </tr>
         </thead>
         <tbody>
@@ -143,12 +145,15 @@ export default async function ClientsPage({
                   />
                 </Td>
                 <Td>{new Date(c.created_at).toLocaleDateString("pt-BR")}</Td>
+                <Td>
+                  <DeleteClientButton clientId={c.id} clientName={c.name} />
+                </Td>
               </tr>
             ))
           ) : (
             <tr>
               <td
-                colSpan={3}
+                colSpan={4}
                 className="p-4 text-center text-text-disabled border-t border-border-dark"
               >
                 No data
