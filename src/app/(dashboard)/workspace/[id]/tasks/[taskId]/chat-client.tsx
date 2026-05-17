@@ -1,16 +1,21 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ChatInput } from "./chat-input";
 import { MessageList } from "./message-list";
-import { useChat } from "./use-chat";
+import { TemplatesDrawer, type DrawerContextFile } from "./templates-drawer";
+import { useChat, type SendMessageMetadata } from "./use-chat";
 import type { MessageRow } from "./message-bubble";
 
 // =============================================================================
-// Client-side host for the Task chat. Owns streaming state via useChat; the
-// canonical message list and pending approvals come from the Server Component
-// (router.refresh() on every `done` event re-loads from the DB).
+// Client-side host for the Task chat. Owns:
+//   - streaming state via useChat
+//   - the chat input value (controlled — the templates drawer drops rendered
+//     text in via the same setter)
+//   - pending message metadata (e.g. { source: "template", template_id })
+//     attached to the next user send, cleared if the input goes empty
+//   - drawer open/close state
 //
 // onApprove / onReject are canned-message shortcuts: clicking the buttons on
 // an approval card sends "Aprovado, prossiga." or "Cancelar." as a normal
@@ -18,13 +23,27 @@ import type { MessageRow } from "./message-bubble";
 // =============================================================================
 
 type Props = {
+  workspaceId: string;
   taskId: string;
   messages: MessageRow[];
   approvalsByToolUseId: Record<string, { expiresAt: string }>;
+  contextFiles: DrawerContextFile[];
 };
 
-export function ChatClient({ taskId, messages, approvalsByToolUseId }: Props) {
+export function ChatClient({
+  workspaceId,
+  taskId,
+  messages,
+  approvalsByToolUseId,
+  contextFiles,
+}: Props) {
   const router = useRouter();
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const [inputValue, setInputValue] = useState("");
+  const [pendingMetadata, setPendingMetadata] =
+    useState<SendMessageMetadata | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const handleDone = useCallback(() => {
     router.refresh();
@@ -35,8 +54,39 @@ export function ChatClient({ taskId, messages, approvalsByToolUseId }: Props) {
     onDone: handleDone,
   });
 
+  const updateInput = useCallback((next: string) => {
+    setInputValue(next);
+    if (next.trim().length === 0) {
+      // Clearing the field also clears template provenance — the next message
+      // will be authored from scratch.
+      setPendingMetadata(null);
+    }
+  }, []);
+
+  const submitCurrent = useCallback(() => {
+    if (!inputValue.trim()) return;
+    sendMessage(inputValue, pendingMetadata ?? undefined);
+    setInputValue("");
+    setPendingMetadata(null);
+  }, [inputValue, pendingMetadata, sendMessage]);
+
   const handleApprove = useCallback(() => sendMessage("Aprovado, prossiga."), [sendMessage]);
   const handleReject = useCallback(() => sendMessage("Cancelar."), [sendMessage]);
+
+  const handlePickTemplate = useCallback((rendered: string, templateId: string) => {
+    setInputValue(rendered);
+    setPendingMetadata({ source: "template", template_id: templateId });
+    setDrawerOpen(false);
+    // Defer focus until the textarea is rendered with the new value, so
+    // setSelectionRange points at the end of the inserted content.
+    queueMicrotask(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus();
+      const end = rendered.length;
+      el.setSelectionRange(end, end);
+    });
+  }, []);
 
   return (
     <div className="flex flex-col h-[calc(100vh-180px)] min-h-[420px] bg-surface border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark outline outline-1 outline-border-darker">
@@ -53,7 +103,22 @@ export function ChatClient({ taskId, messages, approvalsByToolUseId }: Props) {
           Erro: {error}
         </div>
       )}
-      <ChatInput phase={phase} onSend={sendMessage} onCancel={cancel} />
+      <ChatInput
+        ref={textareaRef}
+        value={inputValue}
+        onChange={updateInput}
+        phase={phase}
+        onSubmit={submitCurrent}
+        onCancel={cancel}
+        onOpenTemplates={() => setDrawerOpen(true)}
+      />
+      <TemplatesDrawer
+        open={drawerOpen}
+        workspaceId={workspaceId}
+        contextFiles={contextFiles}
+        onClose={() => setDrawerOpen(false)}
+        onPick={handlePickTemplate}
+      />
     </div>
   );
 }

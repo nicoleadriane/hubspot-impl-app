@@ -37,6 +37,11 @@ export type UseChatOptions = {
   onDone: () => void;
 };
 
+// Optional sidecar persisted on the user message row. Used today for prompt
+// template provenance (D9 — `messages.metadata`). Kept open-ended so analytics
+// or future flags can piggyback without a schema change.
+export type SendMessageMetadata = Record<string, unknown>;
+
 export function useChat({ taskId, onDone }: UseChatOptions) {
   const [phase, setPhase] = useState<ChatPhase>("idle");
   const [streamingText, setStreamingText] = useState("");
@@ -53,7 +58,7 @@ export function useChat({ taskId, onDone }: UseChatOptions) {
   }, []);
 
   const sendMessage = useCallback(
-    async (content: string) => {
+    async (content: string, metadata?: SendMessageMetadata) => {
       if (phase === "sending" || phase === "streaming") return;
       const trimmed = content.trim();
       if (!trimmed) return;
@@ -65,12 +70,17 @@ export function useChat({ taskId, onDone }: UseChatOptions) {
       const controller = new AbortController();
       abortRef.current = controller;
 
+      const payload: { content: string; metadata?: SendMessageMetadata } = { content: trimmed };
+      if (metadata && Object.keys(metadata).length > 0) {
+        payload.metadata = metadata;
+      }
+
       let response: Response;
       try {
         response = await fetch(`/api/tasks/${taskId}/messages`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content: trimmed }),
+          body: JSON.stringify(payload),
           signal: controller.signal,
         });
       } catch (err) {

@@ -45,6 +45,7 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
   if (userContent === null) {
     return new Response("Body deve ser { content: string } não-vazio.", { status: 400 });
   }
+  const userMetadata = extractMetadata(body);
 
   const userResult = await requireUser();
   if (!userResult.ok) {
@@ -109,6 +110,7 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
       role: "user",
       content: userBlocks as never,
       synthetic: false,
+      metadata: userMetadata as never,
     })
     .select("id")
     .single();
@@ -210,4 +212,14 @@ function extractContent(body: unknown): string | null {
   if (typeof content !== "string") return null;
   const trimmed = content.trim();
   return trimmed.length === 0 ? null : trimmed;
+}
+
+// Optional metadata sidecar persisted on the user message row. Today only
+// prompt-template provenance flows through here. Returns null when absent so
+// the insert keeps `metadata` as SQL NULL instead of an empty object.
+function extractMetadata(body: unknown): Record<string, unknown> | null {
+  if (typeof body !== "object" || body === null) return null;
+  const meta = (body as { metadata?: unknown }).metadata;
+  if (typeof meta !== "object" || meta === null || Array.isArray(meta)) return null;
+  return meta as Record<string, unknown>;
 }

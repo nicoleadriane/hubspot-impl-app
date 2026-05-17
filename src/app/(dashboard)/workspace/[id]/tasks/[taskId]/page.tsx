@@ -37,17 +37,23 @@ export default async function TaskPage({
   const access = await requireWorkspaceMember(task.workspace_id);
   if (!access.ok) notFound();
 
-  const [{ data: messagesData }, { data: pendingData }] = await Promise.all([
-    supabase
-      .from("messages")
-      .select("id, role, content, synthetic, created_at")
-      .eq("task_id", taskId)
-      .order("created_at", { ascending: true }),
-    supabase
-      .from("pending_write_approvals")
-      .select("claude_message_id, tool_name, input_hash, expires_at")
-      .eq("workspace_id", task.workspace_id),
-  ]);
+  const [{ data: messagesData }, { data: pendingData }, { data: contextFilesData }] =
+    await Promise.all([
+      supabase
+        .from("messages")
+        .select("id, role, content, synthetic, created_at")
+        .eq("task_id", taskId)
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("pending_write_approvals")
+        .select("claude_message_id, tool_name, input_hash, expires_at")
+        .eq("workspace_id", task.workspace_id),
+      supabase
+        .from("workspace_context_files")
+        .select("id, name, mime_type")
+        .eq("workspace_id", task.workspace_id)
+        .order("uploaded_at", { ascending: false }),
+    ]);
 
   const messages: MessageRow[] = (messagesData ?? []).map((m) => ({
     id: m.id,
@@ -114,9 +120,11 @@ export default async function TaskPage({
       </Panel>
 
       <ChatClient
+        workspaceId={task.workspace_id}
         taskId={task.id}
         messages={messages}
         approvalsByToolUseId={approvalsByToolUseId}
+        contextFiles={contextFilesData ?? []}
       />
     </div>
   );
