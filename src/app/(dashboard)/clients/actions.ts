@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { currentUser } from "@clerk/nextjs/server";
+import { requireUser } from "@/lib/auth/require-user";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type CreateClientState = { ok: boolean; error?: string };
@@ -13,28 +13,18 @@ export async function createClient(
   const name = (formData.get("name") as string | null)?.trim();
   if (!name) return { ok: false, error: "Name is required" };
 
-  const user = await currentUser();
-  if (!user) return { ok: false, error: "Not signed in" };
+  const userResult = await requireUser();
+  if (!userResult.ok) {
+    if (userResult.reason === "not_signed_in") return { ok: false, error: "Not signed in" };
+    return { ok: false, error: `User upsert: ${userResult.message}` };
+  }
 
   const supabase = await createSupabaseServerClient();
-
-  const { error: upsertErr } = await supabase.from("users").upsert({
-    id: user.id,
-    email: user.primaryEmailAddress?.emailAddress ?? "",
-    name: user.fullName ?? user.firstName ?? null,
-    avatar_url: user.imageUrl ?? null,
-  });
-  if (upsertErr) {
-    return { ok: false, error: `User upsert: ${upsertErr.message}` };
-  }
-
   const { error: insertErr } = await supabase.from("clients").insert({
     name,
-    created_by: user.id,
+    created_by: userResult.user.id,
   });
-  if (insertErr) {
-    return { ok: false, error: `Client insert: ${insertErr.message}` };
-  }
+  if (insertErr) return { ok: false, error: `Client insert: ${insertErr.message}` };
 
   revalidatePath("/clients");
   return { ok: true };

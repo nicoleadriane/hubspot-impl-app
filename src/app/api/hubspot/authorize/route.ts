@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { currentUser } from "@clerk/nextjs/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { requireWorkspaceOwner } from "@/lib/auth/require-workspace-owner";
 import { createState, setCookieHeader } from "@/lib/hubspot/oauth-state";
 import { HUBSPOT_REQUIRED_SCOPES } from "@/lib/hubspot/scopes";
 
@@ -12,19 +11,11 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(new URL("/clients?error=missing_workspace", req.url));
   }
 
-  const user = await currentUser();
-  if (!user) {
-    return NextResponse.redirect(new URL("/login", req.url));
-  }
-
-  const supabase = await createSupabaseServerClient();
-  const { data: workspace } = await supabase
-    .from("workspaces")
-    .select("id, created_by")
-    .eq("id", workspaceId)
-    .maybeSingle();
-
-  if (!workspace || workspace.created_by !== user.id) {
+  const access = await requireWorkspaceOwner(workspaceId);
+  if (!access.ok) {
+    if (access.reason === "not_signed_in") {
+      return NextResponse.redirect(new URL("/login", req.url));
+    }
     return NextResponse.redirect(new URL("/clients?error=forbidden", req.url));
   }
 
