@@ -62,16 +62,29 @@ Clerk user id.
 
 ## 4. Copy the keys into `.env.local`
 
-In **Supabase Dashboard** → **Project Settings** → **API**:
+The dashboard navigation changed in 2026. Keys now live under **Settings → API Keys**
+(not the old **Settings → API** path). There are two tabs:
+
+- **API Keys** (default tab): the new format `sb_publishable_…` / `sb_secret_…`.
+  These are the recommended path going forward but we are not using them yet.
+- **Legacy anon, service_role API keys**: the keys we currently consume.
+  These still work until end of 2026.
+
+Use the **Legacy** tab for now:
 
 | Variable | Where to find it |
 |---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | "Project URL" |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | "Project API Keys" → `anon` `public` |
-| `SUPABASE_SERVICE_ROLE_KEY` | "Project API Keys" → `service_role` (⚠️ secret, never expose) |
+| `NEXT_PUBLIC_SUPABASE_URL` | **Settings → API** → "Project URL" |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | **Settings → API Keys → Legacy** tab → `anon` `public` |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Settings → API Keys → Legacy** tab → `service_role` (⚠️ secret, bypasses RLS) |
 
 Copy them into [.env.local](.env.local) (create if missing — based on
 [.env.example](.env.example)).
+
+> ⚠️ The `service_role` secret bypasses Row Level Security entirely. If you ever
+> commit it or leak it in a screenshot, **rotate immediately** via the "Reset"
+> button on the same dashboard page. Future migration to the new `sb_secret_…`
+> format is tracked in [CONTEXT.md](CONTEXT.md) → "Deferred to prod hardening".
 
 ---
 

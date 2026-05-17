@@ -40,3 +40,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# hubspot CLI (auth + local state)
+hubspot/hubspot.config.yml
+hubspot/.hs-*
+hubspot/**/build/

@@ -262,20 +262,32 @@ Copy `.env.example` to `.env.local` and fill in your values:
 cp .env.example .env.local
 ```
 
-Required variables:
+Required variables (see [.env.example](.env.example) for the full template with inline notes):
 
 ```
+# Supabase — Settings > API Keys > "Legacy anon, service_role API keys" tab
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
-HUBSPOT_CLIENT_ID=
-HUBSPOT_CLIENT_SECRET=
-ANTHROPIC_API_KEY=
+
+# Clerk — Dashboard > API Keys
 CLERK_SECRET_KEY=
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
+
+# HubSpot OAuth — Developer Projects > app card > Auth tab
+HUBSPOT_CLIENT_ID=
+HUBSPOT_CLIENT_SECRET=
+HUBSPOT_REDIRECT_URI=http://localhost:3000/api/hubspot/callback
+
+# Crypto — generate each with: openssl rand -base64 32
+HUBSPOT_TOKEN_ENCRYPTION_KEY=
+OAUTH_STATE_SECRET=
+
+ANTHROPIC_API_KEY=
 ```
 
 > ⚠️ Never commit `.env.local` to GitHub. It is already listed in `.gitignore`.
+> The Supabase legacy `anon`/`service_role` keys work until end of 2026; eventual migration to the new `sb_publishable_…`/`sb_secret_…` format is tracked in [CONTEXT.md](CONTEXT.md) under "Deferred to prod hardening".
 
 ---
 

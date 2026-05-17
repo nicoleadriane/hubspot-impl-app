@@ -1,0 +1,42 @@
+{
+  "uid": "implementation_app_app",
+  "type": "app",
+  "config": {
+    "description": "Workspace app for HubSpot implementers. Connects to client portals via OAuth to power audits, document generation, and per-task Claude conversations.",
+    "name": "HubSpot Implementation Workspace",
+    "distribution": "marketplace",
+    "auth": {
+      "type": "oauth",
+      "redirectUrls": [
+        "http://localhost:3000/api/hubspot/callback"
+      ],
+      "requiredScopes": [
+        "oauth",
+        "crm.objects.contacts.read",
+        "crm.schemas.contacts.read",
+        "crm.objects.owners.read",
+        "crm.objects.deals.read",
+        "crm.schemas.deals.read",
+        "crm.objects.companies.read",
+        "crm.schemas.companies.read",
+        "crm.lists.read",
+        "automation"
+      ],
+      "optionalScopes": [],
+      "conditionallyRequiredScopes": []
+    },
+    "permittedUrls": {
+      "fetch": [
+        "https://api.hubapi.com"
+      ],
+      "iframe": [],
+      "img": []
+    },
+    "support": {
+      "supportEmail": "nicoleadriane.s@gmail.com",
+      "documentationUrl": "https://github.com/nicoleadriane/hubspot-impl-app",
+      "supportUrl": "https://github.com/nicoleadriane/hubspot-impl-app/issues",
+      "supportPhone": "+5511999999999"
+    }
+  }
+}
