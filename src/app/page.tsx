@@ -30,12 +30,6 @@ export default function Home() {
               <Link href="/clients">
                 <Button type="button">Clients</Button>
               </Link>
-              <Link href="/workspace/demo">
-                <Button type="button">Workspace · demo</Button>
-              </Link>
-              <Link href="/tasks/demo">
-                <Button type="button">Task · demo</Button>
-              </Link>
             </div>
           </Show>
 

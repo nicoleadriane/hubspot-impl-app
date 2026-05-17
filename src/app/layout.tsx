@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
 
@@ -25,10 +26,12 @@ export default function RootLayout({
   return (
     <ClerkProvider>
       <html lang="pt-BR" suppressHydrationWarning>
-        <head>
-          <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
-        </head>
-        <body className="min-h-screen flex flex-col">{children}</body>
+        <body className="min-h-screen flex flex-col">
+          <Script id="theme-init" strategy="beforeInteractive">
+            {themeInitScript}
+          </Script>
+          {children}
+        </body>
       </html>
     </ClerkProvider>
   );

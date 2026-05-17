@@ -41,8 +41,6 @@ export default function DashboardLayout({
       <aside className="row-start-3 bg-surface border-r border-r-border-dark p-2 overflow-auto">
         <nav className="flex flex-col gap-1">
           <SidebarLink href="/clients">Clients</SidebarLink>
-          <SidebarLink href="/workspace/demo">Workspace · demo</SidebarLink>
-          <SidebarLink href="/tasks/demo">Task · demo</SidebarLink>
         </nav>
       </aside>
 
