@@ -5,6 +5,7 @@ import { requireWorkspaceMember } from "@/lib/auth/require-workspace-member";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { hashToolInput } from "@/lib/claude/tools/hash";
 import { ChatClient } from "./chat-client";
+import { IncompleteTurnBanner } from "./incomplete-turn-banner";
 import type { MessageRow } from "./message-bubble";
 
 type Params = { id: string; taskId: string };
@@ -92,6 +93,8 @@ export default async function TaskPage({
     }
   }
 
+  const incompleteTurn = isLastTurnIncomplete(messages);
+
   return (
     <div className="space-y-3 w-full max-w-4xl">
       <Panel title={task.title}>
@@ -119,6 +122,8 @@ export default async function TaskPage({
         )}
       </Panel>
 
+      {incompleteTurn && <IncompleteTurnBanner />}
+
       <ChatClient
         workspaceId={task.workspace_id}
         taskId={task.id}
@@ -132,4 +137,21 @@ export default async function TaskPage({
 
 function approvalKey(messageId: string, toolName: string, hash: string): string {
   return `${messageId}${toolName}${hash}`;
+}
+
+// True when the last persisted message is an assistant turn with a local
+// `tool_use` block — the chat loop persists tool_results as synthetic user
+// messages that follow, so a trailing tool_use means either the loop is
+// still mid-execution server-side or it crashed and the user should refresh.
+// Hosted `server_tool_use` blocks (web_search) bundle their result in the
+// same assistant message and are NOT a signal of incompleteness.
+function isLastTurnIncomplete(messages: MessageRow[]): boolean {
+  const last = messages[messages.length - 1];
+  if (!last || last.role !== "assistant") return false;
+  const blocks = Array.isArray(last.content) ? (last.content as unknown[]) : [];
+  for (const raw of blocks) {
+    if (typeof raw !== "object" || raw === null) continue;
+    if ((raw as { type?: string }).type === "tool_use") return true;
+  }
+  return false;
 }

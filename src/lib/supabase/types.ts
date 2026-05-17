@@ -560,7 +560,77 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      v_audit_write_errors_24h: {
+        Row: {
+          duration_ms: number | null
+          executed_at: string | null
+          result: Json | null
+          tool_name: string | null
+          workspace_id: string | null
+        }
+        Insert: {
+          duration_ms?: number | null
+          executed_at?: string | null
+          result?: Json | null
+          tool_name?: string | null
+          workspace_id?: string | null
+        }
+        Update: {
+          duration_ms?: number | null
+          executed_at?: string | null
+          result?: Json | null
+          tool_name?: string | null
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_log_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      v_audit_write_volume_7d: {
+        Row: {
+          avg_duration_ms: number | null
+          errors: number | null
+          tool_name: string | null
+          total_calls: number | null
+          workspace_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_log_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      v_claude_workspace_daily: {
+        Row: {
+          cache_creation_tokens: number | null
+          cache_hit_pct: number | null
+          cache_read_tokens: number | null
+          calls: number | null
+          day: string | null
+          input_tokens: number | null
+          output_tokens: number | null
+          workspace_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "claude_usage_metrics_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       current_clerk_user_id: { Args: never; Returns: string }
