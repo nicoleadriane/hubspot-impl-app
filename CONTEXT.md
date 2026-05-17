@@ -71,8 +71,11 @@ Rules that are not enforced by types or RLS but **must** hold for the system to 
 - **HubSpot tokens are AES-256-GCM ciphertext at rest.** `hubspot_connections.access_token` and `refresh_token` are written by `src/lib/crypto/token-cipher.ts` only. Never insert plaintext, never read these columns from the dashboard SQL editor expecting them to be readable.
 - **Encryption key lives in `HUBSPOT_TOKEN_ENCRYPTION_KEY`** (32 bytes, base64). Rotating this invalidates every existing HubSpot Connection — handle via re-OAuth, not in-place rewrite.
 - **`hubspot_connections` is service-role only.** RLS denies all access to `authenticated` and `anon`. App code reaches it via `createSupabaseAdminClient()` in `src/lib/supabase/admin.ts`. Server actions and Server Components must never use the regular server client to query this table.
-- **HubSpot OAuth uses the v3 endpoint** (`https://api.hubspot.com/oauth/v3/token`). The v1 endpoint is deprecated; do not use it even if older docs reference it.
+- **HubSpot OAuth uses the v3 token endpoint** (`https://api.hubapi.com/oauth/v3/token`). The v1 token endpoint is deprecated. The token introspection endpoint (`/oauth/v1/access-tokens/{token}`) is still v1 by design — HubSpot has not migrated it.
 - **Workspace creation goes through the trigger.** Insertions into `workspaces` from app code are fallback-only; the canonical path is "insert client → trigger fires → workspace exists".
+- **OAuth scopes have two sources of truth** that must stay in sync: `hubspot/implementation-app/src/app/app-hsmeta.json` (used by `hs project upload`) and `src/lib/hubspot/scopes.ts` (sent in the authorize URL). Changing one without the other = silent drift; HubSpot will deny scopes the app didn't register.
+- **OAuth state cookie** is HMAC-SHA256 signed (`OAUTH_STATE_SECRET`), TTL 10 minutes, SameSite=Lax, single-use (cleared on callback). Carries `workspaceId` + a CSRF nonce. Verified with `timingSafeEqual` against the nonce returned by HubSpot in `?state=`. **Distinct key from `HUBSPOT_TOKEN_ENCRYPTION_KEY`** — different crypto primitive (HMAC vs AES-GCM), separate rotation lifecycle.
+- **OAuth callback error codes** the UI must map (PT-BR): `access_denied`, `invalid_grant`, `state_mismatch`, `forbidden`, `missing_workspace`, `persist_failed`. Unknown codes fall through to a generic message.
 
 ## Deferred to prod hardening
 
@@ -82,6 +85,7 @@ Known gaps that are acceptable for the current pre-prod stage but must be addres
 - **`invalid_grant` recovery.** When a refresh fails because the user revoked access on HubSpot's side, no code currently sets `revoked_at` or surfaces a re-auth prompt.
 - **Distributed token cache.** Decrypting tokens on every HubSpot API call is acceptable at low volume; at scale, an in-memory or Vercel KV cache keyed by `workspace_id` with TTL aligned to `expires_at` will be needed.
 - **Key rotation procedure.** No documented or tooled flow for rotating `HUBSPOT_TOKEN_ENCRYPTION_KEY`. A future migration helper will need to re-encrypt all rows with the new key.
+- **Supabase API key migration.** We use the legacy `anon` / `service_role` JWT keys. Supabase deprecated this format and offers `sb_publishable_…` / `sb_secret_…` as replacements; the legacy keys work until end of 2026. Migration requires updating env var values (and possibly names — e.g. `SUPABASE_SERVICE_ROLE_KEY` → `SUPABASE_SECRET_KEY`) plus verifying `createSupabaseAdminClient()` still bypasses RLS with the new format (per docs, the new `sb_secret_…` key authorizes via the same built-in `service_role` Postgres role, so RLS bypass behavior is preserved). Defer until either (a) end-of-2026 deadline approaches, or (b) a security audit demands the newer keys' improved revocation/rotation story.
 
 ## Example dialogue
 
