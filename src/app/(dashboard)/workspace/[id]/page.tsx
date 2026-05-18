@@ -37,14 +37,25 @@ export default async function WorkspacePage({
   // state enum (disconnected | connected | revoked) the ConnectHubspotButton
   // needs to switch chrome. bundle.hubspot collapses revoked + disconnected.
   const supabase = await createSupabaseServerClient();
-  const [hubspotStatus, { data: tasks }] = await Promise.all([
+  const [hubspotStatus, { data: tasks }, { data: costs }] = await Promise.all([
     getHubspotConnectionStatus(workspace.id),
     supabase
       .from("tasks")
       .select("id, title, status, created_at")
       .eq("workspace_id", workspace.id)
       .order("created_at", { ascending: false }),
+    supabase
+      .from("v_task_costs")
+      .select("task_id, total_cost_micro_usd")
+      .eq("workspace_id", workspace.id),
   ]);
+
+  const costByTaskId = new Map<string, number>();
+  for (const row of costs ?? []) {
+    if (row.task_id && row.total_cost_micro_usd != null) {
+      costByTaskId.set(row.task_id, Number(row.total_cost_micro_usd));
+    }
+  }
 
   // Originating task for the context.md panel: workspaces.context_updated_by_message_id
   // → messages.task_id → tasks.{id,title}. Two cheap roundtrips; PostgREST's
@@ -103,6 +114,7 @@ export default async function WorkspacePage({
               <tr>
                 <Th className="w-32">Status</Th>
                 <Th>Título</Th>
+                <Th className="w-24">Custo</Th>
                 <Th className="w-32">Criada em</Th>
               </tr>
             </thead>
@@ -119,6 +131,9 @@ export default async function WorkspacePage({
                     >
                       {t.title}
                     </Link>
+                  </Td>
+                  <Td className="text-text-disabled font-mono text-[11px]">
+                    {formatCost(costByTaskId.get(t.id) ?? 0)}
                   </Td>
                   <Td className="text-text-disabled">
                     {new Date(t.created_at).toLocaleDateString("pt-BR")}
@@ -212,4 +227,14 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+// Renders cost in USD with adaptive precision so tiny per-task costs (~$0.001)
+// are still legible. Above $1 we show 2 decimals; below, 4. Zero shows as "—"
+// to distinguish never-used tasks (no usage rows) from genuinely cheap ones.
+function formatCost(microUsd: number): string {
+  if (microUsd <= 0) return "—";
+  const usd = microUsd / 1_000_000;
+  if (usd >= 1) return `$${usd.toFixed(2)}`;
+  return `$${usd.toFixed(4)}`;
 }

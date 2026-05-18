@@ -72,6 +72,7 @@ export type Database = {
         Row: {
           cache_creation_input_tokens: number
           cache_read_input_tokens: number
+          cost_micro_usd: number
           created_at: string
           id: string
           input_tokens: number
@@ -85,6 +86,7 @@ export type Database = {
         Insert: {
           cache_creation_input_tokens?: number
           cache_read_input_tokens?: number
+          cost_micro_usd?: number
           created_at?: string
           id?: string
           input_tokens: number
@@ -98,6 +100,7 @@ export type Database = {
         Update: {
           cache_creation_input_tokens?: number
           cache_read_input_tokens?: number
+          cost_micro_usd?: number
           created_at?: string
           id?: string
           input_tokens?: number
@@ -622,6 +625,35 @@ export type Database = {
           workspace_id: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "claude_usage_metrics_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      v_task_costs: {
+        Row: {
+          calls: number | null
+          last_used_at: string | null
+          task_id: string | null
+          total_cache_creation_tokens: number | null
+          total_cache_read_tokens: number | null
+          total_cost_micro_usd: number | null
+          total_input_tokens: number | null
+          total_output_tokens: number | null
+          workspace_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "claude_usage_metrics_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "claude_usage_metrics_workspace_id_fkey"
             columns: ["workspace_id"]
