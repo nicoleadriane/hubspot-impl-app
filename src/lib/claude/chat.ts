@@ -1,22 +1,18 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { anthropic, ANTHROPIC_BETAS, DEFAULT_MODEL } from "./client";
-import {
-  applyMessageHistoryCacheMarker,
-  applySystemPromptCacheMarkers,
-  applyToolsCacheMarker,
-} from "./cache-control";
 import { buildSystemPrompt, type BuildSystemPromptInput } from "./system-prompt";
 import { buildToolCatalog, getToolDefinitions } from "./tools";
 import { executeToolUse } from "./tools/executor";
 import { getServerToolUses, getToolUses, getWebSearchResults } from "./message-blocks";
 import { persistUsage } from "./usage-metrics";
+import { getDefaultModel, getProvider } from "./providers";
+import type { ChatProvider } from "./providers";
 
 // =============================================================================
 // Multi-turn chat loop per plan D3.
 //
 // One call to runChatLoop covers a single human turn — possibly producing
-// many Anthropic turns (assistant text + tool_use, server tool_result,
+// many provider turns (assistant text + tool_use, server tool_result,
 // assistant text + tool_use, ..., assistant end_turn). Events stream to the
 // caller via emit(); persistence happens message-by-message so re-hydration
 // from DB works even if the client disconnected mid-loop.
@@ -29,21 +25,15 @@ import { persistUsage } from "./usage-metrics";
 // in ctx is updated each round to point at the assistant message row that
 // emitted the tool_use blocks — used for audit_log.claude_message_id and
 // workspaces.context_updated_by_message_id (update_client_context tool).
+//
+// The ChatProvider seam (plan D-PV1) keeps this loop provider-agnostic.
+// AnthropicProvider applies cache markers + injects web_search internally;
+// future providers (Ollama) translate at their own boundary.
 // =============================================================================
 
 // Safety net: an unbounded tool loop is a bug or a runaway model. 25 rounds
 // is generous for legitimate audits + planning that still need to terminate.
 const MAX_TOOL_ROUNDS = 25;
-
-// Hosted web_search tool (plan D6i). Executed by Anthropic's infra, not our
-// server. We still log every search to audit_log by intercepting the
-// server_tool_use + web_search_tool_result blocks in the assistant turn.
-// max_uses caps the per-request cost; persona guidance keeps usage targeted.
-const WEB_SEARCH_TOOL: Anthropic.Messages.WebSearchTool20250305 = {
-  type: "web_search_20250305",
-  name: "web_search",
-  max_uses: 5,
-};
 
 export type ChatEvent =
   | Anthropic.Messages.RawMessageStreamEvent // pass-through SDK events
@@ -77,41 +67,38 @@ export async function runChatLoop(input: RunChatLoopInput): Promise<void> {
   const { workspaceId, userId, taskId, systemPromptInput, emit } = input;
   const messages: Anthropic.Messages.MessageParam[] = [...input.initialMessages];
 
+  // PR 16 will read provider preference from the workspace row. For PR 14
+  // the chat loop stays single-provider; the seam is exercised but no UI
+  // gates it yet.
+  const provider = getProvider("anthropic");
+  const model = getDefaultModel(provider.id);
+
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     // Rebuild request inputs each round so updates to context (e.g.,
     // update_client_context tool firing in the same loop) reflect on the
-    // next turn. Rebuild is cheap; system blocks are referenced, not deep-copied.
-    const systemBlocks = applySystemPromptCacheMarkers(buildSystemPrompt(systemPromptInput));
-    // Local tools first, then web_search. Cache marker lands on web_search
-    // (the last entry) so the full set is cached together.
-    const tools = applyToolsCacheMarker<Anthropic.Messages.ToolUnion>([
-      ...getToolDefinitions(),
-      WEB_SEARCH_TOOL,
-    ]);
-    const cachedMessages = applyMessageHistoryCacheMarker(messages);
+    // next turn. Build is cheap; system blocks are referenced, not deep-copied.
+    const systemBlocks = buildSystemPrompt(systemPromptInput);
+    const tools = getToolDefinitions();
 
     let finalMessage: Anthropic.Messages.Message;
     try {
-      const stream = anthropic.messages.stream(
-        {
-          model: DEFAULT_MODEL,
-          max_tokens: 4096,
-          system: systemBlocks,
-          tools,
-          messages: cachedMessages,
-        },
-        { headers: { "anthropic-beta": ANTHROPIC_BETAS.join(",") } },
-      );
+      const turn = provider.streamChatTurn({
+        model,
+        systemBlocks,
+        tools,
+        messages,
+        maxTokens: 4096,
+      });
 
-      for await (const event of stream) {
+      for await (const event of turn.events) {
         emit(event);
       }
 
-      finalMessage = await stream.finalMessage();
+      finalMessage = await turn.finalMessage();
     } catch (err) {
       emit({
         type: "error",
-        code: "anthropic_stream_failed",
+        code: "provider_stream_failed",
         message: err instanceof Error ? err.message : String(err),
       });
       return;
@@ -149,18 +136,21 @@ export async function runChatLoop(input: RunChatLoopInput): Promise<void> {
     });
 
     // Best-effort usage logging. Does not block the loop on failure.
+    // Cost computation lives in pricing.ts (provider-agnostic lookup by
+    // model name); self-hosted Ollama models resolve to zero there.
     await persistUsage({
       workspaceId,
       taskId,
       messageId: assistantRow.id,
-      model: DEFAULT_MODEL,
+      model,
       usage: finalMessage.usage,
       stopReason: finalMessage.stop_reason,
     });
 
     // Audit hosted server-tool calls (web_search). Anthropic ran them, but
     // we still want a row per call alongside our local tool audit log so
-    // the operator dashboard sees the full picture in one place.
+    // the operator dashboard sees the full picture in one place. No-op for
+    // providers that don't emit server_tool_use blocks.
     await auditServerToolUses({
       finalMessage,
       ctx: { workspaceId, userId, claudeMessageId: assistantRow.id },
@@ -254,6 +244,9 @@ export async function runChatLoop(input: RunChatLoopInput): Promise<void> {
 // web_search_tool_result blocks in finalMessage.content; we pair them by
 // tool_use_id, persist to audit_log, and emit a synthetic tool_executed
 // event so the chat UI renders the search alongside other tool cards.
+//
+// Non-Anthropic providers don't emit server_tool_use blocks, so this is a
+// no-op for them — no provider gate needed.
 async function auditServerToolUses(input: {
   finalMessage: Anthropic.Messages.Message;
   ctx: { workspaceId: string; userId: string; claudeMessageId: string };
@@ -305,3 +298,5 @@ async function auditServerToolUses(input: {
     });
   }
 }
+
+export type { ChatProvider };

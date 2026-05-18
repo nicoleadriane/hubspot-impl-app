@@ -77,8 +77,12 @@ A row in `audit_log` recording one tool execution — local or hosted, read or w
 _Avoid_: Trace, event, log entry
 
 **Prompt Cache Marker (M1–M4)**:
-A `cache_control: { type: "ephemeral" }` annotation applied at a specific position in the Claude request. M1 = persona+ref (after layer 1.5), M2 = tools (last tool def), M3 = workspace+task (last system block), M4 = penultimate message (set dynamically when `messages.length >= 2`). All 5-min in v1; M1/M2 candidate for promotion to 1h once hit-rate data accumulates.
+A `cache_control: { type: "ephemeral" }` annotation applied at a specific position in the Claude request. M1 = persona+ref (after layer 1.5), M2 = tools (last tool def), M3 = workspace+task (last system block), M4 = penultimate message (set dynamically when `messages.length >= 2`). All 5-min in v1; M1/M2 candidate for promotion to 1h once hit-rate data accumulates. Applied internally by the `AnthropicProvider`; non-Anthropic providers ignore the concept.
 _Avoid_: Cache breakpoint, ephemeral marker
+
+**Chat Provider**:
+The seam (`src/lib/claude/providers/`) every model API call routes through. `ChatProvider` interface defines `streamChatTurn`, `createMessage`, `computeCostMicroUsd`, and a `capabilities` flag set. Each implementation (`AnthropicProvider` in v1; `OllamaProvider` in PR 15) translates between the neutral input (`SystemPromptBlock[]` + Anthropic-shape message blocks + tool defs) and the provider's wire protocol, and synthesises Anthropic-shape stream events on the way out so the SSE route and UI stay provider-agnostic. Anthropic-specific concerns (cache markers, beta headers, hosted `web_search` injection) live inside `AnthropicProvider`, never leak to callers.
+_Avoid_: AI provider, model provider, model client
 
 ## Relationships
 
@@ -130,6 +134,7 @@ Rules that are not enforced by types or RLS but **must** hold for the system to 
 - **Cleanup of expired `pending_write_approvals` runs hourly via pg_cron** (job `cleanup-expired-pending-approvals`, defined in `0009_observability_and_cleanup.sql`). The executor still filters by `expires_at > now()`, so the cron is purely housekeeping — losing it would not break correctness, only let the table grow.
 - **All `messages.content` introspection routes through `src/lib/claude/message-blocks.ts`.** Six typed accessors (`getTextBlocks`, `getToolUses`, `getToolResults`, `getServerToolUses`, `getWebSearchResults`, `getToolResultMap`) plus `previewText`. Inline narrowing of jsonb blocks (e.g., `(b as { type?: string }).type === "tool_use"`) is a violation — add an accessor instead. Permissive parsing: unknown block types are silently dropped so new Anthropic block types don't break existing callsites.
 - **Write-tool safety story lives in `src/lib/claude/write-approval-gate.ts`.** The executor only routes — for `WRITE_TOOL_NAMES`, it delegates to `attemptWriteTool` and adapts the mode-tagged `AttemptResult` (`dry_run` / `executed` / `blocked`) back to a tool_result block. The gate owns dry-run forcing, canonical hashing (SHA-256 over key-sorted JSON minus `dry_run`), the `pending_write_approvals` handshake, rate limiting (100/min, 500/hour; bulk records count individually), and the `audit_log` rows for write executions. The chat Server Component reaches the gate via `pairApprovalsWithMessages` to decorate persisted tool_use blocks with their pending-approval state — the hash is never exposed outside the gate.
+- **All model API calls route through a `ChatProvider`.** `chat.ts` (the multi-turn loop) and helper modules (`generate-task-title`) import `getProvider(id)` from `src/lib/claude/providers/`, never the SDK directly. The wire format between the chat loop and the SSE consumer is Anthropic-shape content blocks and `RawMessageStreamEvent`s regardless of provider — non-Anthropic providers translate at their own boundary so the UI never branches on provider id. `client.ts` still exports the raw `anthropic` SDK client for the narrow set of capability-gated paths that need Anthropic-specific APIs the seam intentionally does not expose (Files API uploads in `tools/read-workspace-context-file.ts`); reaching into the SDK from any other module is a violation.
 
 ## Deferred to prod hardening
 
