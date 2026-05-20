@@ -20,8 +20,20 @@ _Avoid_: Admin, manager
 A user who can read and contribute to a Workspace. The Owner is always a Member, plus anyone listed in `workspace_members`. Defined in code by `is_workspace_member(_workspace_id)`.
 _Avoid_: Collaborator, participant
 
+**Initiative**:
+A unit of work inside a Workspace grouping one or more Tasks toward a shared outcome. Sized-neutral: an Initiative may be a one-off operational request (a single Task that gets done in an afternoon) or a multi-week implementation with discovery, impact analysis, and rollout. Sits between Workspace and Task in the hierarchy: a Workspace has many Initiatives; an Initiative has one-or-more Tasks. UI label in pt-BR is "Iniciativa". Holds a simple `status` of `open` / `done` / `archived` — **no explicit phase column**: the "current phase" of a long Initiative (discovery / impact / planning) is **derived** from which Initiative File categories are populated, not stored.
+_Avoid_: Project, Frente, Demanda, Engagement, Workstream
+
+**Initiative Status**:
+Simple lifecycle marker on an Initiative: `open` (active work), `done` (delivered, kept visible in Context Catalog for institutional memory), `archived` (closed chapter, still in Context Catalog). Default on create: `open`. Distinct from "phase" — phase is derived from file presence, status is an explicit user-set flag.
+_Avoid_: Initiative state, lifecycle stage
+
+**Initiative Owner**:
+The user who created the Initiative (`initiatives.created_by`). Conceptually the person accountable for the Initiative's delivery; Tasks inside automatically inherit the Initiative's owner. Granular per-Initiative/per-Task ownership is **deferred to v1.5+** — in v1 the column exists and is populated, but no policy or UI surfaces it. Today, ownership semantics live at the Workspace level (Workspace Owner manages members; Workspace Members can create/edit anything inside).
+_Avoid_: Initiative lead, accountable user
+
 **Task**:
-A unit of implementation work inside a Workspace. Backed by one Claude conversation with full history.
+A unit of implementation work inside an Initiative. Backed by one Claude conversation with full history.
 _Avoid_: Ticket, item, job
 
 **Task Member**:
@@ -45,11 +57,21 @@ Our local record of the OAuth-authorized link between a Workspace and a Portal �
 _Avoid_: Portal connection, OAuth record, integration
 
 **Workspace Context File**:
-A file attached to a Workspace (Word, Excel, CSV, MD, TXT, PDF, transcription) that all Tasks in the Workspace can read. Lives in Supabase Storage; metadata in `workspace_context_files`. Curated by any Workspace Member.
+A file attached at the Workspace level (Word, Excel, CSV, MD, TXT, PDF, transcription) — Client-wide info shared across all Initiatives: existing-business-rules, org chart, account credentials. Lives in Supabase Storage; metadata in `workspace_context_files`. Curated by any Workspace Member.
 _Avoid_: Asset, attachment, document
 
+**Initiative File**:
+A file attached to a specific Initiative, classified by **category** (`context`, `discovery`, `output`, `test-data`). Categories carry semantics, not just labels:
+- `context` — human-provided inputs Claude reads as source-of-truth (transcript, solution-summary, business-rules specific to this Initiative).
+- `discovery` — intermediate artifacts produced during investigation (raw API responses, findings.md, impact-analysis.md). Claude both reads and may write here.
+- `output` — final deliverables shared with the Client (implementation-plan.md, migration-checklist.md, de-para tables, walkthroughs). Claude produces these.
+- `test-data` — disposable samples used to test ideas. Read like context but never treated as source-of-truth.
+
+Storage path: `{workspaceId}/{initiativeId}/{fileId}/{filename}`. Metadata in `initiative_files`.
+_Avoid_: Initiative attachment, task file
+
 **Context Catalog**:
-The listing of all Workspace Context Files of a Workspace, injected into a Task's Claude conversation as part of the system prompt so the model can decide which to read.
+The listing of files visible to a Task's Claude conversation, injected into the system prompt so the model can decide which to read. Scope is **Workspace-wide**: it includes the Workspace Context Files plus the Initiative Files of every Initiative in the Workspace (regardless of which Initiative owns the Task), each entry tagged with `{initiative_name, initiative_status, category}`. This is intentional — the implementer's institutional memory across Initiatives (e.g. "we did this migration last year, the mapping is in that Initiative's output") must be passively available to Claude without explicit re-injection.
 _Avoid_: Knowledge base, file list
 
 **Client Context**:
@@ -90,18 +112,24 @@ _Avoid_: AI provider, model provider, model client
 - A **Workspace** has at most one **HubSpot Connection** (enforced by `UNIQUE (workspace_id)` on `hubspot_connections`).
 - A **HubSpot Connection** binds a **Workspace** to a **Portal** (via `hub_id`).
 - A **Workspace** has one **Workspace Owner** and zero-or-more additional **Workspace Members**.
-- A **Workspace** has many **Tasks**.
+- A **Workspace** has many **Initiatives**. A Workspace may start with zero Initiatives — there is **no default Initiative** auto-created on Workspace creation. The empty state is intentional and routes the user to create their first Initiative.
+- An **Initiative** has one-or-more **Tasks**, ordered by `created_at` ascending. A **Task cannot exist without an Initiative** (`tasks.initiative_id NOT NULL`). Even small operational work — a single client meeting, a one-off request — lives inside an Initiative.
 - A **Task** has many **Messages**.
+- A **Workspace** has many **Workspace Context Files** (Client-wide).
+- An **Initiative** has many **Initiative Files** (categorized).
+- The **Context Catalog** of any Task spans the union of Workspace Context Files + every Initiative File in the Workspace.
+- Every Initiative has an **Initiative Owner** (its creator); per-Initiative policy semantics are deferred to v1.5+.
 - **Workspace Member** ⊇ **Workspace Owner**: ownership implies membership; the policy helper `is_workspace_member()` returns true for both.
 - **Task Member** is derived: `is_task_member(t)` ≡ `is_workspace_member(t.workspace_id)`.
 
 ## Authorization predicates (SQL)
 
-These are the only places membership/ownership is computed. App code and RLS policies both go through them; no inline `EXISTS` over `workspaces` / `workspace_members` / `tasks` should be added.
+These are the only places membership/ownership is computed. App code and RLS policies both go through them; no inline `EXISTS` over `workspaces` / `workspace_members` / `tasks` / `initiatives` should be added.
 
 - `current_clerk_user_id()` → the Clerk `sub` claim of the calling user.
 - `is_workspace_owner(_workspace_id)` → caller created this Workspace.
 - `is_workspace_member(_workspace_id)` → caller is in `workspace_members` OR is the Owner.
+- `is_initiative_member(_initiative_id)` → caller is a Workspace Member of the Initiative's Workspace.
 - `is_task_member(_task_id)` → caller is a Workspace Member of the Task's Workspace.
 
 ## Operational invariants
@@ -120,6 +148,9 @@ Rules that are not enforced by types or RLS but **must** hold for the system to 
 - **Token refresh acquires a per-process lock** keyed by `workspace_id` (`Map<workspaceId, Promise<void>>` in `api.ts`). Concurrent callers wait on one in-flight refresh instead of racing. The lock is per-process; multi-instance deployments would race across processes — see Deferred to prod hardening.
 - **Authorization seam** lives in [src/lib/auth/](src/lib/auth/). `requireUser` resolves the Clerk user and reconciles the `users` row; `requireWorkspaceOwner` mirrors `is_workspace_owner` (used for structural actions: OAuth connect, delete workspace, manage members); `requireWorkspaceMember` mirrors `is_workspace_member` (used for collaborative actions: workspace page render, context file CRUD). No inline Clerk+Supabase+compare elsewhere — all gates go through these.
 - **Workspace Context Files live in Supabase Storage bucket `workspace-context`.** Path convention is `{workspaceId}/{contextFileId}/{filename}`; the first path segment is what the bucket-level RLS policies read via `storage.foldername(name)[1]::uuid` to call `is_workspace_member`. Metadata lives in `public.workspace_context_files` with parallel RLS. Both layers must move together — never insert into one without the other (`uploadContextFile` enforces this with best-effort orphan cleanup if the metadata write fails).
+- **Initiative Files live in Supabase Storage bucket `initiative-files`.** Path convention is `{workspaceId}/{initiativeId}/{fileId}/{filename}`. The first path segment is `workspace_id` (denormalized into `initiative_files` for the same reason `tasks.workspace_id` is denormalized — RLS perf + path construction without joins). Bucket RLS uses `storage.foldername(name)[1]::uuid` against `is_workspace_member`. Metadata in `public.initiative_files`; category is one of `context`, `discovery`, `output`, `test-data`. Same move-together discipline as Workspace Context Files.
+- **`tasks.initiative_id NOT NULL`** — Tasks cannot exist outside an Initiative. `tasks.workspace_id` is **denormalized** (kept alongside `initiative_id`) for RLS perf and migration ergonomics; the invariant `tasks.workspace_id = tasks.initiative.workspace_id` is maintained by app code on insert. Cross-table inconsistency here = bug.
+- **Context Catalog is computed Workspace-wide.** The system prompt builder queries `workspace_context_files` UNION `initiative_files` for the entire Workspace, regardless of which Initiative owns the active Task. Each Initiative File entry carries `initiative_name`, `initiative_status`, and `category` so Claude can weight relevance. See ADR 0002 for rationale and the RAG arrival trigger (~500 entries / ~80 KB per Workspace).
 - **Accepted MIME whitelist** at upload time (enforced in [src/lib/workspace-context/types.ts](src/lib/workspace-context/types.ts)): `text/plain`, `text/markdown`, `text/csv`, `application/json`, `application/pdf`, `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `application/vnd.ms-excel`. DOCX intentionally absent — conversion to PDF/text is deferred. Per-file cap: **25 MB** (`MAX_FILE_BYTES`). Anthropic Files API ceiling is 500 MB but our budget and parsing assumptions stay well below.
 - **Workspace Context module is agnostic of Claude.** `src/lib/workspace-context/` exposes `uploadContextFile`, `listContextFiles`, `readContextFile`, `deleteContextFile` — all returning `ContextResult<T>` with a tagged `ContextError`. The task slice owns the MIME-based dispatch (text-inline / Anthropic Files API) on top of `readContextFile`'s raw bytes.
 - **`messages.content` is jsonb of Anthropic content blocks**, never plain text. Every row is an array of `{type, ...}` blocks (`text`, `tool_use`, `tool_result`, `server_tool_use`, `web_search_tool_result`, `document`). The `synthetic boolean` flag distinguishes server-generated rows (tool_result wrappers) from real user input. UI derives preview text by filtering `type === "text"` and concatenating.
@@ -132,6 +163,7 @@ Rules that are not enforced by types or RLS but **must** hold for the system to 
 - **Anthropic Console "workspace" ≠ this app's Workspace.** The Console workspace is a cache + billing boundary on Anthropic's side; our Workspace is the per-Client container. Use exactly one Console workspace (or two: prod + dev) — the cache is isolated per Console workspace since Feb 2026, so splitting balloons cache-creation cost.
 - **`web_search_20250305` audit goes through stream interception.** The chat loop's `auditServerToolUses` reads `server_tool_use` + `web_search_tool_result` blocks off each `message_stop` and inserts `audit_log` rows with `tool_name='web_search'`. It also emits synthetic `tool_executed` events to the SSE stream so the UI renders the hosted tool with the same card chrome as local tools.
 - **Cleanup of expired `pending_write_approvals` runs hourly via pg_cron** (job `cleanup-expired-pending-approvals`, defined in `0009_observability_and_cleanup.sql`). The executor still filters by `expires_at > now()`, so the cron is purely housekeeping — losing it would not break correctness, only let the table grow.
+- **`TRUNCATE … CASCADE` ignores `ON DELETE` clauses on inbound FKs.** Postgres `TRUNCATE CASCADE` truncates every table that has a FK pointing to the target, regardless of whether that FK declares `ON DELETE SET NULL` / `ON DELETE NO ACTION` / etc. This bit during migration 0011: a `TRUNCATE messages CASCADE` chained into `workspaces` (which has `context_updated_by_message_id REFERENCES messages`) and from there into every Workspace-child table. **In migrations that want to clear specific tables while preserving rows in tables with inbound FKs to them, use `DELETE FROM …` instead of `TRUNCATE … CASCADE`.** When using TRUNCATE, map all inbound FK edges first to know the blast radius.
 - **All `messages.content` introspection routes through `src/lib/claude/message-blocks.ts`.** Six typed accessors (`getTextBlocks`, `getToolUses`, `getToolResults`, `getServerToolUses`, `getWebSearchResults`, `getToolResultMap`) plus `previewText`. Inline narrowing of jsonb blocks (e.g., `(b as { type?: string }).type === "tool_use"`) is a violation — add an accessor instead. Permissive parsing: unknown block types are silently dropped so new Anthropic block types don't break existing callsites.
 - **Write-tool safety story lives in `src/lib/claude/write-approval-gate.ts`.** The executor only routes — for `WRITE_TOOL_NAMES`, it delegates to `attemptWriteTool` and adapts the mode-tagged `AttemptResult` (`dry_run` / `executed` / `blocked`) back to a tool_result block. The gate owns dry-run forcing, canonical hashing (SHA-256 over key-sorted JSON minus `dry_run`), the `pending_write_approvals` handshake, rate limiting (100/min, 500/hour; bulk records count individually), and the `audit_log` rows for write executions. The chat Server Component reaches the gate via `pairApprovalsWithMessages` to decorate persisted tool_use blocks with their pending-approval state — the hash is never exposed outside the gate.
 - **All model API calls route through a `ChatProvider`.** `chat.ts` (the multi-turn loop) and helper modules (`generate-task-title`) import `getProvider(id)` from `src/lib/claude/providers/`, never the SDK directly. The wire format between the chat loop and the SSE consumer is Anthropic-shape content blocks and `RawMessageStreamEvent`s regardless of provider — non-Anthropic providers translate at their own boundary so the UI never branches on provider id. `client.ts` still exports the raw `anthropic` SDK client for the narrow set of capability-gated paths that need Anthropic-specific APIs the seam intentionally does not expose (Files API uploads in `tools/read-workspace-context-file.ts`); reaching into the SDK from any other module is a violation.
