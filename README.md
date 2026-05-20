@@ -347,11 +347,36 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## Roadmap
 
+### Delivered
+
 - [x] Project structure
 - [x] Auth (Clerk)
 - [x] Database schema (Supabase) — see [SETUP_SUPABASE.md](SETUP_SUPABASE.md)
-- [ ] HubSpot OAuth + client import
-- [ ] Workspace UI
-- [ ] Task conversation with Claude
-- [ ] Document generation (Excel, diagrams)
+- [x] HubSpot OAuth + client import
+- [x] Workspace UI — page with HubSpot connection status + Workspace Context Files upload
+- [x] Task conversation with Claude — full Task slice (multi-turn chat, 8 local tools + hosted `web_search`, write approval gate, prompt templates, cache markers M1–M4)
+- [x] Per-task cost tracking (USD micro-precision in `claude_usage_metrics.cost_micro_usd`)
+- [x] ChatProvider seam — every model API call routes through `getProvider(id)` (Anthropic-only today; scaffolds multi-provider)
+- [x] Initiative level — schema, RLS, storage bucket, Workspace-wide Context Catalog scope (see [docs/adr/0001](docs/adr/0001-initiative-level-between-workspace-and-task.md) + [docs/adr/0002](docs/adr/0002-context-catalog-workspace-wide-scope.md))
+
+### In flight
+
+- [ ] Initiative UI — empty state, listing, page with Initiative Files grouped by category (`context` / `discovery` / `output` / `test-data`)
+- [ ] Context Catalog rebuild — system prompt includes every Initiative File of every Initiative in the Workspace, tagged with `{initiative_name, status, category}`
+- [ ] "Open HubSpot Portal" button sticky in the Workspace header
+
+### Paused
+
+- [ ] OllamaProvider — independence from Anthropic. Seam already in place; provider implementation deferred until after Initiative UI lands.
+
+### Deferred to v1.5+
+
+- [ ] Document generation (Excel, diagrams, PDFs)
+- [ ] Team sharing / multi-member workspace UX deepening
+- [ ] RAG over Workspace + Initiative Files (arrival trigger ~500 Catalog entries)
+- [ ] File-based bulk operations for >500-record imports
+- [ ] Observability deck UI
+- [ ] Per-Initiative / per-Task ownership semantics (column exists; policy + UI to come)
+
+See [CONTEXT.md](CONTEXT.md) for the canonical glossary, operational invariants, and arrival triggers. See [docs/adr/](docs/adr/) for decision records with rationale.
 - [ ] Team sharing and permissions
