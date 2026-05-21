@@ -89,7 +89,7 @@ export default async function ClientsPage({
     : null;
 
   return (
-    <Panel title="Clients" className="w-full">
+    <Panel title="Clientes" className="w-full">
       <div className="mb-3 pb-3 border-b border-b-border-dark">
         <NewClientForm />
       </div>
