@@ -21,8 +21,10 @@ export type RequireInitiativeMemberResult =
 // already loaded a Workspace Bundle and only need an extra Initiative check
 // can call this directly.
 //
-// RLS on `initiatives` handles the membership check; the explicit
-// `maybeSingle()` returning null means the caller is not a member.
+// RLS on `initiatives` does the membership gating: `maybeSingle()` returns
+// null both when the row doesn't exist AND when the caller isn't a member of
+// its Workspace. We collapse both into `forbidden` deliberately — leaking
+// existence to non-members would let an outsider probe IDs.
 export async function requireInitiativeMember(
   initiativeId: string,
 ): Promise<RequireInitiativeMemberResult> {
