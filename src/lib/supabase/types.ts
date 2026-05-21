@@ -219,6 +219,8 @@ export type Database = {
       }
       initiative_files: {
         Row: {
+          anthropic_file_id: string | null
+          anthropic_uploaded_at: string | null
           category: string
           description: string | null
           id: string
@@ -232,6 +234,8 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          anthropic_file_id?: string | null
+          anthropic_uploaded_at?: string | null
           category: string
           description?: string | null
           id?: string
@@ -245,6 +249,8 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          anthropic_file_id?: string | null
+          anthropic_uploaded_at?: string | null
           category?: string
           description?: string | null
           id?: string

@@ -78,15 +78,11 @@ export async function execute(rawInput: unknown, _ctx: ToolContext): Promise<Too
         content: explainContextError(initiativeResult.error.kind, initiativeResult.error),
       };
     }
-    // Initiative File row doesn't carry anthropic_file_id today — PDF
-    // caching across reads still works via a fresh upload per call. Same
-    // semantics, slightly less efficient. A future migration can add the
-    // column to initiative_files if PDF reads become hot.
     metadata = {
       id: initiativeResult.data.metadata.id,
       name: initiativeResult.data.metadata.name,
       mime_type: initiativeResult.data.metadata.mime_type,
-      anthropic_file_id: null,
+      anthropic_file_id: initiativeResult.data.metadata.anthropic_file_id,
     };
     bytes = initiativeResult.data.bytes;
     source = "initiative";
@@ -107,9 +103,9 @@ export async function execute(rawInput: unknown, _ctx: ToolContext): Promise<Too
     return { isError: false, content: text };
   }
 
-  // PDF: upload to Anthropic Files API. Workspace Context Files cache the
-  // file id back into the row for future reads; Initiative Files don't have
-  // the column yet, so they upload fresh each call.
+  // PDF: upload to Anthropic Files API. Both tables cache the file id back
+  // into the row for future reads (migration 0007 for workspace_context_files,
+  // migration 0012 for initiative_files).
   if (mime === "application/pdf") {
     const fileId = await ensureAnthropicFileId(
       metadata.id,
@@ -117,7 +113,7 @@ export async function execute(rawInput: unknown, _ctx: ToolContext): Promise<Too
       bytes,
       metadata.name,
       mime,
-      source === "workspace",
+      source,
     );
     if (typeof fileId !== "string") {
       return { isError: true, content: fileId.error };
@@ -161,7 +157,7 @@ async function ensureAnthropicFileId(
   bytes: ArrayBuffer,
   filename: string,
   mimeType: string,
-  cacheBack: boolean,
+  source: "workspace" | "initiative",
 ): Promise<string | { error: string }> {
   if (cachedFileId) return cachedFileId;
 
@@ -177,17 +173,15 @@ async function ensureAnthropicFileId(
     return { error: `Falha ao enviar o PDF para a Anthropic Files API: ${msg}` };
   }
 
-  // Persist the cache for Workspace Context Files only. Initiative Files
-  // don't have the column yet — fresh upload each call (slower but correct).
-  if (cacheBack) {
-    const admin = createSupabaseAdminClient();
-    await admin
-      .from("workspace_context_files")
-      .update({
-        anthropic_file_id: uploaded.id,
-        anthropic_uploaded_at: new Date().toISOString(),
-      })
-      .eq("id", contextFileId);
+  const admin = createSupabaseAdminClient();
+  const patch = {
+    anthropic_file_id: uploaded.id,
+    anthropic_uploaded_at: new Date().toISOString(),
+  };
+  if (source === "workspace") {
+    await admin.from("workspace_context_files").update(patch).eq("id", contextFileId);
+  } else {
+    await admin.from("initiative_files").update(patch).eq("id", contextFileId);
   }
 
   return uploaded.id;
