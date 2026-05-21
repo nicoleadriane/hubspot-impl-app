@@ -1,5 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { recordAuditLog } from "./audit-log";
 import { buildSystemPrompt, type BuildSystemPromptInput } from "./system-prompt";
 import { buildToolCatalog, getToolDefinitions } from "./tools";
 import { executeToolUse } from "./tools/executor";
@@ -7,6 +8,7 @@ import { getServerToolUses, getToolUses, getWebSearchResults } from "./message-b
 import { persistUsage } from "./usage-metrics";
 import { getDefaultModel, getProvider } from "./providers";
 import type { ChatProvider } from "./providers";
+import type { ChatEvent } from "./chat-events";
 
 // =============================================================================
 // Multi-turn chat loop per plan D3.
@@ -34,25 +36,6 @@ import type { ChatProvider } from "./providers";
 // Safety net: an unbounded tool loop is a bug or a runaway model. 25 rounds
 // is generous for legitimate audits + planning that still need to terminate.
 const MAX_TOOL_ROUNDS = 25;
-
-export type ChatEvent =
-  | Anthropic.Messages.RawMessageStreamEvent // pass-through SDK events
-  | {
-      type: "tool_executed";
-      tool_use_id: string;
-      name: string;
-      input: unknown;
-      result: unknown;
-      is_error: boolean;
-      durationMs: number;
-      // Set when this execution was a forced dry-run that left a
-      // pending_write_approvals row. UI uses it to render the
-      // [Aprovar]/[Rejeitar] card immediately.
-      pendingApproval?: { expiresAt: string };
-    }
-  | { type: "turn_persisted"; messageId: string; role: "user" | "assistant"; synthetic: boolean }
-  | { type: "error"; code: string; message: string }
-  | { type: "done"; rounds: number };
 
 export type RunChatLoopInput = {
   workspaceId: string;
@@ -266,7 +249,6 @@ async function auditServerToolUses(input: {
   if (serverUses.length === 0) return;
 
   const searchResults = getWebSearchResults(finalMessage.content);
-  const admin = createSupabaseAdminClient();
 
   for (const use of serverUses) {
     const resultBlock = searchResults.find((r) => r.tool_use_id === use.id);
@@ -282,18 +264,15 @@ async function auditServerToolUses(input: {
       "type" in rawResult &&
       (rawResult as { type?: unknown }).type === "web_search_tool_result_error";
 
-    const { error: auditErr } = await admin.from("audit_log").insert({
-      workspace_id: ctx.workspaceId,
-      user_id: ctx.userId,
-      tool_name: use.name,
-      input: use.input as never,
-      result: rawResult as never,
-      is_error: isError,
-      claude_message_id: ctx.claudeMessageId,
+    await recordAuditLog({
+      workspaceId: ctx.workspaceId,
+      userId: ctx.userId,
+      claudeMessageId: ctx.claudeMessageId,
+      toolName: use.name,
+      input: use.input,
+      result: rawResult,
+      isError,
     });
-    if (auditErr) {
-      console.error("[audit_log] server_tool_use insert failed:", auditErr.message);
-    }
 
     emit({
       type: "tool_executed",
@@ -308,3 +287,4 @@ async function auditServerToolUses(input: {
 }
 
 export type { ChatProvider };
+export type { ChatEvent };
