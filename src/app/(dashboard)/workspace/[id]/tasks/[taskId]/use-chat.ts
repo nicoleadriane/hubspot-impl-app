@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import type { ChatEvent } from "@/lib/claude/chat-events";
 
 // =============================================================================
 // Streaming chat hook. Consumes the SSE stream from
@@ -141,12 +142,12 @@ export function useChat({ taskId, onDone }: UseChatOptions) {
 
       function handleEvent(event: unknown) {
         if (typeof event !== "object" || event === null) return;
-        const e = event as { type?: string; [k: string]: unknown };
+        const e = event as ChatEvent;
 
         switch (e.type) {
           case "content_block_delta": {
-            const delta = e.delta as { type?: string; text?: string } | undefined;
-            if (delta?.type === "text_delta" && typeof delta.text === "string") {
+            const delta = e.delta;
+            if (delta.type === "text_delta") {
               setStreamingText((prev) => prev + delta.text);
             }
             break;
@@ -159,37 +160,37 @@ export function useChat({ taskId, onDone }: UseChatOptions) {
             break;
           }
           case "tool_executed": {
-            const toolUseId = e.tool_use_id as string;
-            const name = e.name as string;
-            const isError = Boolean(e.is_error);
-            const input = e.input;
-            const result = e.result;
-            const durationMs = typeof e.durationMs === "number" ? e.durationMs : undefined;
-            const pendingRaw = e.pendingApproval as { expiresAt?: unknown } | undefined;
-            const pendingApproval =
-              pendingRaw && typeof pendingRaw.expiresAt === "string"
-                ? { expiresAt: pendingRaw.expiresAt }
-                : undefined;
-            const status: StreamingToolCall["status"] = isError
+            const status: StreamingToolCall["status"] = e.is_error
               ? "error"
-              : pendingApproval
+              : e.pendingApproval
                 ? "pending_approval"
                 : "success";
             setStreamingToolCalls((prev) => [
               ...prev,
-              { toolUseId, name, input, status, result, durationMs, pendingApproval },
+              {
+                toolUseId: e.tool_use_id,
+                name: e.name,
+                input: e.input,
+                status,
+                result: e.result,
+                durationMs: e.durationMs,
+                pendingApproval: e.pendingApproval,
+              },
             ]);
             break;
           }
           case "error": {
             setPhase("error");
-            setError(typeof e.message === "string" ? e.message : "Erro do servidor.");
+            setError(e.message);
             break;
           }
           case "done": {
             onDoneInternal();
             break;
           }
+          // All other ChatEvent variants (other Anthropic stream events +
+          // turn_persisted) are ignored client-side. router.refresh on `done`
+          // re-pulls canonical messages from the DB.
         }
       }
 

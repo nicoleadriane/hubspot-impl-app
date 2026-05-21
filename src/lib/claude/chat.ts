@@ -7,6 +7,7 @@ import { getServerToolUses, getToolUses, getWebSearchResults } from "./message-b
 import { persistUsage } from "./usage-metrics";
 import { getDefaultModel, getProvider } from "./providers";
 import type { ChatProvider } from "./providers";
+import type { ChatEvent } from "./chat-events";
 
 // =============================================================================
 // Multi-turn chat loop per plan D3.
@@ -34,25 +35,6 @@ import type { ChatProvider } from "./providers";
 // Safety net: an unbounded tool loop is a bug or a runaway model. 25 rounds
 // is generous for legitimate audits + planning that still need to terminate.
 const MAX_TOOL_ROUNDS = 25;
-
-export type ChatEvent =
-  | Anthropic.Messages.RawMessageStreamEvent // pass-through SDK events
-  | {
-      type: "tool_executed";
-      tool_use_id: string;
-      name: string;
-      input: unknown;
-      result: unknown;
-      is_error: boolean;
-      durationMs: number;
-      // Set when this execution was a forced dry-run that left a
-      // pending_write_approvals row. UI uses it to render the
-      // [Aprovar]/[Rejeitar] card immediately.
-      pendingApproval?: { expiresAt: string };
-    }
-  | { type: "turn_persisted"; messageId: string; role: "user" | "assistant"; synthetic: boolean }
-  | { type: "error"; code: string; message: string }
-  | { type: "done"; rounds: number };
 
 export type RunChatLoopInput = {
   workspaceId: string;
@@ -308,3 +290,4 @@ async function auditServerToolUses(input: {
 }
 
 export type { ChatProvider };
+export type { ChatEvent };
