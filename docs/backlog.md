@@ -1,0 +1,205 @@
+# Backlog
+
+Lista de ideias e itens diferidos. Não é uma roadmap nem um plano — é um buffer com triggers de "quando faz sentido voltar pra cá". Cada entrada tem (1) o que é, (2) por que ficou pra depois, (3) o trigger pra retomar, (4) estimativa de esforço.
+
+Manter ordenado por área. Quando entrar em execução: mover pro plano de session ou abrir issue/PR direto.
+
+---
+
+## UX polish
+
+### Status dropdown editável no chat header
+
+**O que:** Hoje o status da Task (`open` / `in_progress` / `done` / `archived`) é renderizado read-only no header da chat page (`STATUS_LABEL[task.status]`). A server action `updateTaskStatusAction` existe em [tasks/[taskId]/actions.ts](../src/app/(dashboard)/workspace/[id]/tasks/[taskId]/actions.ts) mas não tem UI wired — pra mudar status, hoje só via SQL.
+
+**Por que diferido:** Funciona via banco; nunca foi prioridade.
+
+**Trigger:** Quando começar a usar diariamente e bater na fricção.
+
+**Esforço:** ~1h (componente cliente inline com `useTransition`, espelha `TaskModelSelector`).
+
+### Inline cost indicator no chat
+
+**O que:** Mostrar `$0.0234` ao lado do timestamp de cada turn do Claude no `MessageBubble`. Hoje o custo total só aparece no `/usage`.
+
+**Por que diferido:** Não-trivial cosmeticamente (precisa joinar `claude_usage_metrics` por `message_id` na hidratação do chat); querying via Server Component fica caro se a conversa é longa.
+
+**Trigger:** Quando você quiser calibrar Sonnet vs Opus turn-by-turn em tempo real (provavelmente depois de testar o per-Task model preference no dia a dia).
+
+**Esforço:** ~½ dia (query + UI).
+
+### Drag & drop no upload de arquivos
+
+**O que:** O form de upload de Workspace Context Files e Initiative Files aceita só `<input type="file">`. Drag-and-drop seria mais ergônomico.
+
+**Por que diferido:** Mencionado em `project-overview.md` desde 2026-05-17, nunca priorizado.
+
+**Trigger:** Quando uploads frequentes virarem fricção.
+
+**Esforço:** ~½ dia (lib `react-dropzone` ou implementação manual com eventos `dragover/drop`).
+
+---
+
+## Operational hardening (pré-prod → prod)
+
+### Distributed refresh lock
+
+**O que:** Token refresh hoje usa `Map<workspaceId, Promise>` per-process em [api.ts](../src/lib/hubspot/api.ts). Quando Railway escalar pra 2+ instâncias, duas processes podem fazer refresh do mesmo token simultaneamente e perder o rotated `refresh_token`.
+
+**Por que diferido:** Hoje é instância única. Documentado em CONTEXT.md "Deferred to prod hardening".
+
+**Trigger:** Antes do primeiro scale-out (segunda instância Railway).
+
+**Esforço:** ~1-2 dias (Postgres advisory lock keyed por `workspace_id`, ou Redis se você acabar usando outra coisa).
+
+### Supabase API key migration
+
+**O que:** Migrar do legacy `service_role` JWT pro novo `sb_secret_*` (Supabase deprecou os legacy keys com sunset em end-of-2026).
+
+**Por que diferido:** Legacy keys ainda funcionam; sem urgência.
+
+**Trigger:** Q4 2026 ou quando audit de segurança pedir.
+
+**Esforço:** ~½ dia (update env vars + verificar que `createSupabaseAdminClient()` continua bypass-RLS com o novo formato).
+
+### Key rotation procedure
+
+**O que:** Documentar e implementar rotação do `HUBSPOT_TOKEN_ENCRYPTION_KEY`. Hoje rotacionar a chave invalida todos os tokens existentes — precisaria de migration helper que re-criptografa todas as rows com a chave nova.
+
+**Por que diferido:** Nenhum motivo pra rotacionar ainda; risco aceito.
+
+**Trigger:** Incidente de segurança ou compliance demanding key rotation.
+
+**Esforço:** ~1 dia (helper + runbook + smoke test).
+
+### Distributed token cache
+
+**O que:** Decriptar tokens HubSpot em toda chamada à API custa CPU. Cache in-memory por `workspace_id` com TTL alinhado a `expires_at` ajudaria — mas precisa ser distributed quando >1 instância.
+
+**Por que diferido:** Volume hoje é baixíssimo, sem dor mensurável.
+
+**Trigger:** P95 de `hubspotFetch` consistentemente >300ms no tempo de decriptação.
+
+**Esforço:** ~1 dia (Vercel KV ou Redis com TTL).
+
+---
+
+## Tools / capabilities adicionais
+
+### Local `web_search` tool
+
+**O que:** Tool nova `web_search` no catálogo local (Anthropic já tem hosted `web_search_20250305`). Wrapper sobre Brave Search API (ou Google Custom Search / Tavily).
+
+**Por que diferido:** Anthropic hosted funciona bem hoje. Ganha relevância quando (a) Ollama for ativado (PR 15 diferido), ou (b) você quiser controlar/economizar busca via free tier ao invés de pagar tokens da hosted.
+
+**Trigger:** PR 15 (Ollama) reativado, OU custo da hosted virar dor.
+
+**Esforço:** ~½ dia + setup de API key (Brave: 3 min, 2k queries/mês free).
+
+### Document generation além de Excel
+
+**O que:** Excel está priorizado. Outras saídas úteis pro dia a dia de implementador:
+- Diagramas de fluxo (Mermaid renderizado pra PNG, ou Excalidraw)
+- PDF de audit report (Markdown → PDF via Puppeteer ou similar)
+- ER diagrams das propriedades custom (DBML?)
+
+**Por que diferido:** Excel cobre 80% do que você gera hoje (de-para, lista de contatos, etc.).
+
+**Trigger:** Demanda específica de cliente por outro formato.
+
+**Esforço:** ~1-2 dias por formato.
+
+### Image upload no chat
+
+**O que:** Permitir upload de imagens no chat — útil pra Claude analisar screenshots de portais HubSpot, prints de workflows mal configurados, etc.
+
+**Por que diferido:** Feature de aplicação substantial — UI de upload + bloco `image` no chat loop + modelo vision (Sonnet 4.6 já suporta). Não é "adapter parity", é roadmap real.
+
+**Trigger:** Você bater na situação onde quer mandar um screenshot mid-conversation.
+
+**Esforço:** ~2 dias (upload + Anthropic Vision integration + UI).
+
+### Mais tools HubSpot
+
+**O que:** Beyond CRUD + properties + workflows + lists, há outras APIs úteis:
+- **Forms** — criar/editar forms HubSpot
+- **Conversations / Inbox** — ler/responder mensagens
+- **Emails (single send + marketing email API)** — disparar emails
+- **Engagements (meetings, calls, notes, tasks)** — log de atividades
+- **Custom Behavioral Events** — events tracking
+- **Reports API** — buscar dashboards/reports
+
+**Por que diferido:** Cada uma exige scopes OAuth (3-step ritual em CONTEXT.md). Priorizar por demanda de cliente.
+
+**Trigger:** Solicitação real de cliente envolvendo uma dessas APIs.
+
+**Esforço:** ~½-1 dia por API individual (template do `hubspotFetch` + tool definition).
+
+---
+
+## Quality of life pra operadora
+
+### Custom prompt templates per-Workspace
+
+**O que:** Hoje os 5 templates em `src/lib/claude/prompt-templates/` são hardcoded em código. Per-Workspace overrides permitiriam ensinar templates específicos pra cada cliente ("audit pra cliente que usa pipelines customizados", etc).
+
+**Por que diferido:** Os 5 templates atuais cobrem a maior parte das tarefas; criação dinâmica é YAGNI até aparecer 2-3 templates que você inventa repetidamente.
+
+**Trigger:** Quando você criar o mesmo padrão de prompt 3+ vezes pro mesmo cliente.
+
+**Esforço:** ~1 dia (tabela `workspace_prompt_templates` + UI CRUD + merge com defaults).
+
+### Task duplication
+
+**O que:** Botão "duplicar task" cria task nova com o mesmo título/descrição mas conversa em branco. Útil quando você repete o mesmo padrão (audit, mapping, kickoff) entre clientes.
+
+**Por que diferido:** Atalho ergonômico, não habilita nada novo.
+
+**Trigger:** Quando você notar que cria 3+ tasks idênticas em sequência.
+
+**Esforço:** ~1h (server action + botão no `task-actions`).
+
+### Audit log viewer no UI
+
+**O que:** Página `/audit-log` (ou `/workspace/[id]/audit-log`) com tabela filtrada das `audit_log` rows — quando, qual tool, qual task, qual claude_message_id, sucesso ou erro. Hoje só queryable via Supabase Studio.
+
+**Por que diferido:** Studio resolve quando você precisa investigar. UI fica nice-to-have.
+
+**Trigger:** Quando aparecer pattern de "Claude fez algo errado e eu quero entender o que" mais de 2× por semana.
+
+**Esforço:** ~½ dia (Server Component, query simples, paginação).
+
+### Open in Supabase Studio links
+
+**O que:** Botões/links contextuais no UI pra pular direto no Supabase Studio com a query certa pré-filtrada (e.g., na Initiative page, link "ver no banco" abre a tabela `initiatives` filtrada pelo id).
+
+**Por que diferido:** Trivial mas não habilita nada.
+
+**Trigger:** Nunca, provavelmente — é micro-otimização.
+
+**Esforço:** ~1h.
+
+---
+
+## Architectural deepening (arrival-triggered, defer até trigger bater)
+
+Esses já têm trigger documentado em `CONTEXT.md` "Roadmap (v1.5+)". Não voltar aqui antes do trigger.
+
+- **RAG sobre Workspace Context Files** — arrival trigger: typical workspace >5 arquivos >2MB AND avg per-turn cost >2× median, OU 2+ clientes reportando "Claude esqueceu", OU Files API >50% do limite. Design preview no roadmap do CONTEXT.md.
+- **File-based bulk operations >500 records** — arrival trigger: solicitação real >500 records com frequência crescente, OU 3+ migrations grandes no mês.
+- **Observability deck UI** — arrival trigger: 4+ semanas de `claude_usage_metrics` + decisão de cache 5m→1h dependendo dos dados.
+
+---
+
+## Multi-provider extensão (deferred indefinidamente)
+
+PRs 15 + 17 do plano de maio. Decidido em sessão de 2026-05-21 que **não vale o esforço de implementar Ollama agora** — análise de custo/benefício mostrou que ~1 dia extra de trabalho (web_search local + PDF text extraction) era necessário pra Ollama ser útil de verdade, e o ganho marginal não justificou.
+
+**Estrutura mantida no código** ([providers/](../src/lib/claude/providers/), `PROVIDER_AVAILABLE.ollama = false`, dropdown disabled com "(em breve)"). Adicionar um provider novo no futuro é literalmente:
+
+1. Criar `src/lib/claude/providers/X.ts` implementando a interface `ChatProvider`
+2. Adicionar case no `getProvider()` switch + populate `PROVIDER_MODELS[X]`
+3. Flip `PROVIDER_AVAILABLE[X] = true`
+4. (Se for provider sem capabilities Anthropic-only) Branch em `ToolContext.providerId` em `read_workspace_context_file` pra PDFs, ou desligar tools incompatíveis
+
+**Trigger pra reativar:** Anthropic price hike >2×, deprecação de Sonnet/Opus sem replacement claro, ou demanda específica de cliente por open-source.
