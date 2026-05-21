@@ -5,6 +5,10 @@ import { requireWorkspaceMember } from "@/lib/auth/require-workspace-member";
 import { uploadContextFile } from "@/lib/workspace-context/upload-context-file";
 import { deleteContextFile } from "@/lib/workspace-context/delete-context-file";
 import type { ContextError } from "@/lib/workspace-context/types";
+import { inviteMemberToWorkspace } from "@/lib/workspace-members/invite-member";
+import { removeWorkspaceMember } from "@/lib/workspace-members/remove-member";
+import { revokeWorkspaceInvitation } from "@/lib/workspace-members/revoke-invitation";
+import type { MemberError, InviteOutcome } from "@/lib/workspace-members/types";
 
 export type UploadContextState = { ok: boolean; error?: string };
 
@@ -85,6 +89,102 @@ export async function deleteContextAction(
 
   revalidatePath(`/workspace/${workspaceId}`);
   return { ok: true };
+}
+
+// -----------------------------------------------------------------------------
+// Members + Invitations
+// -----------------------------------------------------------------------------
+
+export type InviteMemberState =
+  | { ok: true; outcome?: InviteOutcome }
+  | { ok: false; error?: string };
+
+export async function inviteMemberAction(
+  _prev: InviteMemberState,
+  formData: FormData,
+): Promise<InviteMemberState> {
+  const workspaceId = formData.get("workspaceId");
+  const email = formData.get("email");
+
+  if (typeof workspaceId !== "string" || !workspaceId) {
+    return { ok: false, error: "Workspace inválido." };
+  }
+  if (typeof email !== "string" || !email.trim()) {
+    return { ok: false, error: "Informe um email." };
+  }
+
+  const result = await inviteMemberToWorkspace({ workspaceId, email });
+  if (!result.ok) {
+    return { ok: false, error: friendlyMemberError(result.error) };
+  }
+
+  revalidatePath(`/workspace/${workspaceId}`);
+  return { ok: true, outcome: result.data };
+}
+
+export type RemoveMemberState = { ok: boolean; error?: string };
+
+export async function removeMemberAction(
+  _prev: RemoveMemberState,
+  formData: FormData,
+): Promise<RemoveMemberState> {
+  const workspaceId = formData.get("workspaceId");
+  const userId = formData.get("userId");
+
+  if (typeof workspaceId !== "string" || typeof userId !== "string") {
+    return { ok: false, error: "Parâmetros faltando." };
+  }
+
+  const result = await removeWorkspaceMember({ workspaceId, userId });
+  if (!result.ok) {
+    return { ok: false, error: friendlyMemberError(result.error) };
+  }
+
+  revalidatePath(`/workspace/${workspaceId}`);
+  return { ok: true };
+}
+
+export type RevokeInvitationState = { ok: boolean; error?: string };
+
+export async function revokeInvitationAction(
+  _prev: RevokeInvitationState,
+  formData: FormData,
+): Promise<RevokeInvitationState> {
+  const workspaceId = formData.get("workspaceId");
+  const invitationId = formData.get("invitationId");
+
+  if (typeof workspaceId !== "string" || typeof invitationId !== "string") {
+    return { ok: false, error: "Parâmetros faltando." };
+  }
+
+  const result = await revokeWorkspaceInvitation({ workspaceId, invitationId });
+  if (!result.ok) {
+    return { ok: false, error: friendlyMemberError(result.error) };
+  }
+
+  revalidatePath(`/workspace/${workspaceId}`);
+  return { ok: true };
+}
+
+function friendlyMemberError(e: MemberError): string {
+  switch (e.kind) {
+    case "not_signed_in":
+      return "Faça login.";
+    case "forbidden":
+      return "Sem permissão. Só o Owner gerencia membros.";
+    case "not_found":
+      return "Não encontrado.";
+    case "validation":
+      return e.message;
+    case "already_member":
+      return `${e.email} já é membro deste workspace.`;
+    case "already_invited":
+      return `${e.email} já tem um convite pendente.`;
+    case "clerk_error":
+      return `Erro no Clerk: ${e.message}`;
+    case "db_error":
+      return `Erro no banco: ${e.message}`;
+  }
 }
 
 function friendlyError(error: ContextError): string {
