@@ -53,7 +53,7 @@ export default async function WorkspaceLayout({
             </span>
           </div>
           <a
-            href={`https://app.hubspot.com/home/${portal.hub_id}`}
+            href={`https://app.hubspot.com/contacts/${portal.hub_id}`}
             target="_blank"
             rel="noopener noreferrer"
             className="shrink-0 ml-3 px-2 py-0.5 bg-surface-raised border border-border-darker hover:bg-accent hover:text-accent-text"
