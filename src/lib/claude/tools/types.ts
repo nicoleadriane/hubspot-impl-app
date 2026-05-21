@@ -55,6 +55,8 @@ export const WRITE_TOOL_NAMES = new Set<string>([
   "create_hubspot_object",
   "update_hubspot_object",
   "bulk_upsert_hubspot_objects",
+  "create_hubspot_property",
+  "bulk_create_hubspot_properties",
 ]);
 
 // Hard cap on tool_result text size, per plan D4d. Anything larger gets
