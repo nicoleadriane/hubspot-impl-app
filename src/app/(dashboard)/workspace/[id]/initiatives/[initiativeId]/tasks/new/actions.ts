@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireWorkspaceMember } from "@/lib/auth/require-workspace-member";
+import { requireInitiativeMember } from "@/lib/auth/require-initiative-member";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { generateTaskTitle } from "@/lib/claude/helpers/generate-task-title";
 
@@ -10,13 +10,16 @@ export type CreateTaskState = { ok: boolean; error?: string };
 
 const MAX_TITLE_LENGTH = 100;
 
+// Tasks are now created INSIDE an Initiative. workspace_id stays denormalized
+// on the row (matches CONTEXT.md invariant) and is derived from the
+// Initiative the form points to — never trusted from the form input.
 export async function createTaskAction(
   _prev: CreateTaskState,
   formData: FormData,
 ): Promise<CreateTaskState> {
-  const workspaceId = formData.get("workspaceId");
-  if (typeof workspaceId !== "string" || !workspaceId) {
-    return { ok: false, error: "Workspace inválido." };
+  const initiativeId = formData.get("initiativeId");
+  if (typeof initiativeId !== "string" || !initiativeId) {
+    return { ok: false, error: "Iniciativa inválida." };
   }
 
   let title = (formData.get("title") ?? "").toString().trim();
@@ -26,26 +29,25 @@ export async function createTaskAction(
     return { ok: false, error: "Informe ao menos um título ou um escopo." };
   }
 
-  // Auto-generate a title from the description when the user only filled
-  // the scope. Falls back to a truncated description if the helper fails.
   if (!title && description) {
     const result = await generateTaskTitle({ description });
     title = result.ok ? result.title : description.slice(0, 60);
   }
-
   if (title.length > MAX_TITLE_LENGTH) {
     title = title.slice(0, MAX_TITLE_LENGTH);
   }
 
-  const access = await requireWorkspaceMember(workspaceId);
+  const access = await requireInitiativeMember(initiativeId);
   if (!access.ok) {
-    return { ok: false, error: "Sem permissão para este workspace." };
+    return { ok: false, error: "Sem permissão para esta iniciativa." };
   }
+  const workspaceId = access.initiative.workspace_id;
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("tasks")
     .insert({
+      initiative_id: initiativeId,
       workspace_id: workspaceId,
       title,
       description,
@@ -60,5 +62,6 @@ export async function createTaskAction(
   }
 
   revalidatePath(`/workspace/${workspaceId}`);
+  revalidatePath(`/workspace/${workspaceId}/initiatives/${initiativeId}`);
   redirect(`/workspace/${workspaceId}/tasks/${data.id}`);
 }

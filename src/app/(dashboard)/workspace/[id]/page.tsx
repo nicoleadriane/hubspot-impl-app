@@ -4,19 +4,22 @@ import { Panel } from "@/components/ui/panel";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadWorkspaceBundle } from "@/lib/workspace/load-workspace-bundle";
 import { getHubspotConnectionStatus } from "@/lib/workspace/get-hubspot-connection-status";
+import { listInitiatives } from "@/lib/initiatives/list-initiatives";
 import { ConnectHubspotButton } from "../../clients/_components/connect-hubspot-button";
 import { UploadContextForm } from "./_components/upload-context-form";
 import { DeleteContextButton } from "./_components/delete-context-button";
-import { TaskStatusBadge } from "./_components/task-status-badge";
+import { InitiativeStatusBadge } from "./_components/initiative-status-badge";
 import { ContextPanel } from "./_components/context-panel";
 
 // =============================================================================
-// Workspace home (PR 10 redesign, plan D11b). Four vertical sections in
-// Win95 panels:
-//   1. Header     — client name + workspace id + HubSpot connection status
-//   2. Tasks      — full table with status badge + [+ Nova task]
-//   3. Contexto   — markdown-rendered workspaces.context + last-update meta
-//   4. Arquivos   — upload form + files table (unchanged from prior version)
+// Workspace home — Client-level overview.
+//   1. Header       — client name + workspace id + HubSpot connection status
+//   2. Iniciativas  — list (status badge + task count) + [+ Nova iniciativa]
+//                     Empty state when none exist yet.
+//   3. Contexto     — markdown-rendered workspaces.context + last-update meta
+//   4. Arquivos     — Workspace Context Files (Client-wide, shared across
+//                     every Initiative). Initiative-specific files live on
+//                     the Initiative page.
 // =============================================================================
 
 type Params = { id: string };
@@ -37,24 +40,42 @@ export default async function WorkspacePage({
   // state enum (disconnected | connected | revoked) the ConnectHubspotButton
   // needs to switch chrome. bundle.hubspot collapses revoked + disconnected.
   const supabase = await createSupabaseServerClient();
-  const [hubspotStatus, { data: tasks }, { data: costs }] = await Promise.all([
+  const [hubspotStatus, initiativesResult, { data: taskCounts }, { data: costs }] = await Promise.all([
     getHubspotConnectionStatus(workspace.id),
+    listInitiatives({ workspaceId: workspace.id }),
+    // Per-Initiative task count via a grouped select. Postgrest can't GROUP BY
+    // here, so we pull a slim id list and reduce in JS — cheap at expected volumes.
     supabase
       .from("tasks")
-      .select("id, title, status, created_at")
-      .eq("workspace_id", workspace.id)
-      .order("created_at", { ascending: false }),
+      .select("id, initiative_id")
+      .eq("workspace_id", workspace.id),
     supabase
       .from("v_task_costs")
       .select("task_id, total_cost_micro_usd")
       .eq("workspace_id", workspace.id),
   ]);
 
+  const initiatives = initiativesResult.ok ? initiativesResult.data : [];
+
+  // Aggregate task counts and cost totals per Initiative for the listing.
+  const tasksByInitiative = new Map<string, string[]>();
+  for (const t of taskCounts ?? []) {
+    if (!t.initiative_id) continue;
+    const list = tasksByInitiative.get(t.initiative_id) ?? [];
+    list.push(t.id);
+    tasksByInitiative.set(t.initiative_id, list);
+  }
   const costByTaskId = new Map<string, number>();
   for (const row of costs ?? []) {
     if (row.task_id && row.total_cost_micro_usd != null) {
       costByTaskId.set(row.task_id, Number(row.total_cost_micro_usd));
     }
+  }
+  const costByInitiativeId = new Map<string, number>();
+  for (const [initiativeId, taskIds] of tasksByInitiative) {
+    let sum = 0;
+    for (const taskId of taskIds) sum += costByTaskId.get(taskId) ?? 0;
+    costByInitiativeId.set(initiativeId, sum);
   }
 
   // Originating task for the context.md panel: workspaces.context_updated_by_message_id
@@ -78,7 +99,7 @@ export default async function WorkspacePage({
   }
 
   const contextFiles = bundle.contextFiles;
-  const taskCount = tasks?.length ?? 0;
+  const initiativeCount = initiatives.length;
 
   return (
     <div className="space-y-4 w-full">
@@ -92,51 +113,63 @@ export default async function WorkspacePage({
         </div>
       </Panel>
 
-      <Panel title="Tasks">
+      <Panel title="Iniciativas">
         <div className="flex items-center justify-between mb-3">
           <p className="text-text-disabled text-[11px]">
-            {taskCount === 0
-              ? "Cada task é uma conversa com Claude focada num pedaço da implementação."
-              : `${taskCount} task${taskCount === 1 ? "" : "s"} neste workspace.`}
+            {initiativeCount === 0
+              ? "Cada iniciativa agrupa um trabalho do cliente — pode ser uma reunião, uma implementação grande, ou uma tarefa única."
+              : `${initiativeCount} iniciativa${initiativeCount === 1 ? "" : "s"} neste workspace.`}
           </p>
           <Link
-            href={`/workspace/${workspace.id}/tasks/new`}
+            href={`/workspace/${workspace.id}/initiatives/new`}
             className="text-[11px] text-accent underline"
           >
-            + Nova task
+            + Nova iniciativa
           </Link>
         </div>
-        {taskCount === 0 ? (
-          <p className="text-text-disabled text-[12px]">Nenhuma task ainda.</p>
+        {initiativeCount === 0 ? (
+          <div className="text-[12px] text-text-disabled border border-border-dark bg-surface-raised p-3">
+            <p className="mb-2">Nenhuma iniciativa ainda.</p>
+            <p>
+              Crie a primeira iniciativa pra começar — pode ser uma reunião
+              com o cliente, um projeto de implementação, ou uma tarefa
+              avulsa. Cada iniciativa carrega seus próprios arquivos
+              (entradas, investigação, entregas) e tasks (conversas com o Claude).
+            </p>
+          </div>
         ) : (
           <table className="w-full border border-border-darker">
             <thead className="bg-surface">
               <tr>
                 <Th className="w-32">Status</Th>
-                <Th>Título</Th>
+                <Th>Nome</Th>
+                <Th className="w-20">Tasks</Th>
                 <Th className="w-24">Custo</Th>
-                <Th className="w-32">Criada em</Th>
+                <Th className="w-32">Atualizada em</Th>
               </tr>
             </thead>
             <tbody>
-              {tasks!.map((t) => (
-                <tr key={t.id} className="border-t border-border-dark">
+              {initiatives.map((i) => (
+                <tr key={i.id} className="border-t border-border-dark">
                   <Td>
-                    <TaskStatusBadge status={t.status} />
+                    <InitiativeStatusBadge status={i.status} />
                   </Td>
                   <Td>
                     <Link
-                      href={`/workspace/${workspace.id}/tasks/${t.id}`}
+                      href={`/workspace/${workspace.id}/initiatives/${i.id}`}
                       className="text-accent underline"
                     >
-                      {t.title}
+                      {i.name}
                     </Link>
                   </Td>
+                  <Td className="text-text-disabled text-center">
+                    {tasksByInitiative.get(i.id)?.length ?? 0}
+                  </Td>
                   <Td className="text-text-disabled font-mono text-[11px]">
-                    {formatCost(costByTaskId.get(t.id) ?? 0)}
+                    {formatCost(costByInitiativeId.get(i.id) ?? 0)}
                   </Td>
                   <Td className="text-text-disabled">
-                    {new Date(t.created_at).toLocaleDateString("pt-BR")}
+                    {new Date(i.updated_at).toLocaleDateString("pt-BR")}
                   </Td>
                 </tr>
               ))}

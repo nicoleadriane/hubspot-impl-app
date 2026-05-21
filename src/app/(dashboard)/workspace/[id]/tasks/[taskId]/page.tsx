@@ -5,6 +5,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadWorkspaceBundle } from "@/lib/workspace/load-workspace-bundle";
 import { getToolUses } from "@/lib/claude/message-blocks";
 import { pairApprovalsWithMessages } from "@/lib/claude/write-approval-gate";
+import { INITIATIVE_FILE_CATEGORIES } from "@/lib/initiative-files/types";
+import { InitiativeSidebar } from "../../initiatives/[initiativeId]/_components/initiative-sidebar";
 import { ChatClient } from "./chat-client";
 import { IncompleteTurnBanner } from "./incomplete-turn-banner";
 import type { MessageRow } from "./message-bubble";
@@ -28,7 +30,7 @@ export default async function TaskPage({
   const supabase = await createSupabaseServerClient();
   const { data: task } = await supabase
     .from("tasks")
-    .select("id, workspace_id, title, status, description, created_at")
+    .select("id, workspace_id, initiative_id, title, status, description, created_at")
     .eq("id", taskId)
     .maybeSingle();
 
@@ -40,11 +42,38 @@ export default async function TaskPage({
   if (!bundleResult.ok) notFound();
   const { bundle } = bundleResult;
 
-  const { data: messagesData } = await supabase
-    .from("messages")
-    .select("id, role, content, synthetic, created_at")
-    .eq("task_id", taskId)
-    .order("created_at", { ascending: true });
+  // Sidebar feed: the parent Initiative + per-section counts. Three reads in
+  // parallel so the chat page renders as fast as the Initiative pages.
+  const [initiativeResult, tasksCountResult, filesByCategoryResult, messagesResult] = await Promise.all([
+    supabase
+      .from("initiatives")
+      .select("id, name, status")
+      .eq("id", task.initiative_id)
+      .maybeSingle(),
+    supabase
+      .from("tasks")
+      .select("id", { count: "exact", head: true })
+      .eq("initiative_id", task.initiative_id),
+    supabase
+      .from("initiative_files")
+      .select("category")
+      .eq("initiative_id", task.initiative_id),
+    supabase
+      .from("messages")
+      .select("id, role, content, synthetic, created_at")
+      .eq("task_id", taskId)
+      .order("created_at", { ascending: true }),
+  ]);
+
+  if (!initiativeResult.data) notFound();
+  const initiative = initiativeResult.data;
+  const byCategory: Record<string, number> = Object.fromEntries(
+    INITIATIVE_FILE_CATEGORIES.map((c) => [c, 0]),
+  );
+  for (const row of filesByCategoryResult.data ?? []) {
+    byCategory[row.category] = (byCategory[row.category] ?? 0) + 1;
+  }
+  const messagesData = messagesResult.data;
 
   const messages: MessageRow[] = (messagesData ?? []).map((m) => ({
     id: m.id,
@@ -62,41 +91,51 @@ export default async function TaskPage({
   const incompleteTurn = isLastTurnIncomplete(messages);
 
   return (
-    <div className="space-y-3 w-full max-w-4xl">
-      <Panel title={task.title}>
-        <div className="flex items-center justify-between gap-3 text-[11px]">
-          <div>
-            <Link
-              href={`/workspace/${id}`}
-              className="text-accent underline"
-            >
-              ← {bundle.client?.name ?? bundle.workspace.name}
-            </Link>
-            <span className="text-text-disabled ml-2">
-              · {STATUS_LABEL[task.status] ?? task.status}
-            </span>
-          </div>
-          <div className="text-text-disabled">
-            criada em{" "}
-            {new Date(task.created_at).toLocaleDateString("pt-BR")}
-          </div>
-        </div>
-        {task.description && (
-          <div className="mt-2 pt-2 border-t border-t-border-dark text-[12px] whitespace-pre-wrap">
-            {task.description}
-          </div>
-        )}
-      </Panel>
-
-      {incompleteTurn && <IncompleteTurnBanner />}
-
-      <ChatClient
+    <div className="grid grid-cols-[240px_1fr] gap-4 w-full">
+      <InitiativeSidebar
         workspaceId={task.workspace_id}
-        taskId={task.id}
-        messages={messages}
-        approvalsByToolUseId={approvalsByToolUseId}
-        contextFiles={bundle.contextFiles}
+        initiativeId={initiative.id}
+        initiativeName={initiative.name}
+        status={initiative.status}
+        counts={{ tasks: tasksCountResult.count ?? 0, byCategory }}
       />
+
+      <div className="space-y-3 min-w-0 max-w-4xl">
+        <Panel title={task.title}>
+          <div className="flex items-center justify-between gap-3 text-[11px]">
+            <div>
+              <Link
+                href={`/workspace/${id}/initiatives/${initiative.id}/tasks`}
+                className="text-accent underline"
+              >
+                ← {initiative.name}
+              </Link>
+              <span className="text-text-disabled ml-2">
+                · {STATUS_LABEL[task.status] ?? task.status}
+              </span>
+            </div>
+            <div className="text-text-disabled">
+              criada em{" "}
+              {new Date(task.created_at).toLocaleDateString("pt-BR")}
+            </div>
+          </div>
+          {task.description && (
+            <div className="mt-2 pt-2 border-t border-t-border-dark text-[12px] whitespace-pre-wrap">
+              {task.description}
+            </div>
+          )}
+        </Panel>
+
+        {incompleteTurn && <IncompleteTurnBanner />}
+
+        <ChatClient
+          workspaceId={task.workspace_id}
+          taskId={task.id}
+          messages={messages}
+          approvalsByToolUseId={approvalsByToolUseId}
+          contextFiles={bundle.contextFiles}
+        />
+      </div>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { readContextFile } from "@/lib/workspace-context/read-context-file";
+import { readInitiativeFile } from "@/lib/initiative-files/read-initiative-file";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { anthropic } from "../client";
 import type { Tool, ToolContext, ToolResult } from "./types";
@@ -22,13 +23,13 @@ import type { Tool, ToolContext, ToolResult } from "./types";
 export const definition: Tool["definition"] = {
   name: "read_workspace_context_file",
   description:
-    "Lê o conteúdo de um arquivo de contexto deste workspace. Para arquivos texto/markdown/csv/json, retorna o conteúdo inline. Para PDFs, anexa o documento à resposta para você consultar diretamente. Sempre chame este tool antes de responder sobre conteúdo de um arquivo do catálogo.",
+    "Lê o conteúdo de um arquivo do catálogo deste workspace — tanto Workspace Context Files (Client-wide) quanto Initiative Files (de qualquer iniciativa do workspace). Para arquivos texto/markdown/csv/json, retorna o conteúdo inline. Para PDFs, anexa o documento à resposta para você consultar diretamente. Sempre chame este tool antes de responder sobre conteúdo de um arquivo do catálogo.",
   input_schema: {
     type: "object",
     properties: {
       context_file_id: {
         type: "string",
-        description: "UUID do arquivo no catálogo do workspace.",
+        description: "UUID do arquivo no catálogo do workspace (de qualquer das duas tabelas: workspace_context_files ou initiative_files).",
       },
     },
     required: ["context_file_id"],
@@ -50,12 +51,49 @@ export async function execute(rawInput: unknown, _ctx: ToolContext): Promise<Too
     return { isError: true, content: "Input inválido: context_file_id é obrigatório (string UUID)." };
   }
 
-  const result = await readContextFile({ contextFileId: input.context_file_id });
-  if (!result.ok) {
-    return { isError: true, content: explainContextError(result.error.kind, result.error) };
+  // Try Workspace Context Files first. If not found, fall back to Initiative
+  // Files — same UUID space, the model passes whichever id it picked from
+  // the catalog. RLS gates each table independently.
+  const wsResult = await readContextFile({ contextFileId: input.context_file_id });
+
+  type FileShape = {
+    id: string;
+    name: string;
+    mime_type: string;
+    anthropic_file_id: string | null;
+  };
+  let metadata: FileShape;
+  let bytes: ArrayBuffer;
+  let source: "workspace" | "initiative";
+
+  if (wsResult.ok) {
+    metadata = wsResult.data.metadata;
+    bytes = wsResult.data.bytes;
+    source = "workspace";
+  } else if (wsResult.error.kind === "not_found") {
+    const initiativeResult = await readInitiativeFile({ fileId: input.context_file_id });
+    if (!initiativeResult.ok) {
+      return {
+        isError: true,
+        content: explainContextError(initiativeResult.error.kind, initiativeResult.error),
+      };
+    }
+    // Initiative File row doesn't carry anthropic_file_id today — PDF
+    // caching across reads still works via a fresh upload per call. Same
+    // semantics, slightly less efficient. A future migration can add the
+    // column to initiative_files if PDF reads become hot.
+    metadata = {
+      id: initiativeResult.data.metadata.id,
+      name: initiativeResult.data.metadata.name,
+      mime_type: initiativeResult.data.metadata.mime_type,
+      anthropic_file_id: null,
+    };
+    bytes = initiativeResult.data.bytes;
+    source = "initiative";
+  } else {
+    return { isError: true, content: explainContextError(wsResult.error.kind, wsResult.error) };
   }
 
-  const { metadata, bytes } = result.data;
   const mime = metadata.mime_type;
 
   // Text-ish MIMEs: decode and return inline.
@@ -69,9 +107,18 @@ export async function execute(rawInput: unknown, _ctx: ToolContext): Promise<Too
     return { isError: false, content: text };
   }
 
-  // PDF: upload to Anthropic Files API (with cache), return document block.
+  // PDF: upload to Anthropic Files API. Workspace Context Files cache the
+  // file id back into the row for future reads; Initiative Files don't have
+  // the column yet, so they upload fresh each call.
   if (mime === "application/pdf") {
-    const fileId = await ensureAnthropicFileId(metadata.id, metadata.anthropic_file_id, bytes, metadata.name, mime);
+    const fileId = await ensureAnthropicFileId(
+      metadata.id,
+      metadata.anthropic_file_id,
+      bytes,
+      metadata.name,
+      mime,
+      source === "workspace",
+    );
     if (typeof fileId !== "string") {
       return { isError: true, content: fileId.error };
     }
@@ -114,14 +161,13 @@ async function ensureAnthropicFileId(
   bytes: ArrayBuffer,
   filename: string,
   mimeType: string,
+  cacheBack: boolean,
 ): Promise<string | { error: string }> {
   if (cachedFileId) return cachedFileId;
 
   let uploaded: { id: string };
   try {
     const blob = new Blob([bytes], { type: mimeType });
-    // The SDK accepts a Blob/File-like as `file`. Beta header is auto-applied
-    // by the `beta.files` namespace.
     const result = await anthropic.beta.files.upload({
       file: new File([blob], filename, { type: mimeType }),
     });
@@ -131,16 +177,18 @@ async function ensureAnthropicFileId(
     return { error: `Falha ao enviar o PDF para a Anthropic Files API: ${msg}` };
   }
 
-  // Persist the cache via admin client (RLS does not allow UPDATE for
-  // authenticated callers on workspace_context_files).
-  const admin = createSupabaseAdminClient();
-  await admin
-    .from("workspace_context_files")
-    .update({
-      anthropic_file_id: uploaded.id,
-      anthropic_uploaded_at: new Date().toISOString(),
-    })
-    .eq("id", contextFileId);
+  // Persist the cache for Workspace Context Files only. Initiative Files
+  // don't have the column yet — fresh upload each call (slower but correct).
+  if (cacheBack) {
+    const admin = createSupabaseAdminClient();
+    await admin
+      .from("workspace_context_files")
+      .update({
+        anthropic_file_id: uploaded.id,
+        anthropic_uploaded_at: new Date().toISOString(),
+      })
+      .eq("id", contextFileId);
+  }
 
   return uploaded.id;
 }

@@ -87,7 +87,15 @@ export async function runChatLoop(input: RunChatLoopInput): Promise<void> {
         systemBlocks,
         tools,
         messages,
-        maxTokens: 4096,
+        // 16k is enough for tool_use blocks carrying ~100 records of CSV
+        // import payload (each contact ~150-250 tokens of JSON × 100 = ~20k
+        // worst case still risks stop=max_tokens, but covers the realistic
+        // 50-100 row case where the dry-run preview also goes back in
+        // tool_result). Sonnet 4.6 ceiling is 64k; cost is per output token
+        // used, not per max, so raising the cap is free for normal turns.
+        // Bumping to 16k after observing stop=max_tokens on a 100-contact
+        // import attempt that truncated the bulk_upsert tool_use mid-write.
+        maxTokens: 16384,
       });
 
       for await (const event of turn.events) {

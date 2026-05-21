@@ -46,6 +46,18 @@ export type BuildSystemPromptInput = {
     mimeType: string;
     sizeBytes: number;
   }>;
+  // Workspace-wide Initiative Files (ADR 0002). Includes every Initiative
+  // File of every Initiative in the Workspace, tagged so the model can
+  // weight active vs archived and read/write by category.
+  initiativeFiles: ReadonlyArray<{
+    id: string;
+    name: string;
+    mimeType: string;
+    sizeBytes: number;
+    category: string;
+    initiativeName: string;
+    initiativeStatus: string;
+  }>;
 };
 
 // HubSpot reference loaded once at module init. The file is part of the
@@ -173,7 +185,7 @@ export function buildSystemPrompt(
 }
 
 function buildWorkspaceBlock(input: BuildSystemPromptInput): string {
-  const { workspace, contextFiles } = input;
+  const { workspace, contextFiles, initiativeFiles } = input;
   const portalLine = workspace.hubDomain
     ? `**Portal HubSpot conectado:** ${workspace.hubDomain} (Hub ID ${workspace.hubId ?? "—"})`
     : `**Portal HubSpot:** não conectado`;
@@ -182,15 +194,27 @@ function buildWorkspaceBlock(input: BuildSystemPromptInput): string {
     ? `(última atualização: ${workspace.contextUpdatedAt})`
     : `(ainda não atualizado por Claude)`;
 
-  const catalogLines =
+  const workspaceCatalogLines =
     contextFiles.length === 0
-      ? "_Nenhum arquivo anexado a este workspace._"
+      ? "_Nenhum arquivo no nível do workspace._"
       : [
           "| context_file_id | nome | tipo | tamanho |",
           "|---|---|---|---|",
           ...contextFiles.map(
             (f) =>
               `| ${f.id} | ${f.name} | ${f.mimeType} | ${f.sizeBytes} bytes |`,
+          ),
+        ].join("\n");
+
+  const initiativeCatalogLines =
+    initiativeFiles.length === 0
+      ? "_Nenhum arquivo nas iniciativas deste workspace ainda._"
+      : [
+          "| context_file_id | iniciativa | status | categoria | nome | tipo | tamanho |",
+          "|---|---|---|---|---|---|---|",
+          ...initiativeFiles.map(
+            (f) =>
+              `| ${f.id} | ${f.initiativeName} | ${f.initiativeStatus} | ${f.category} | ${f.name} | ${f.mimeType} | ${f.sizeBytes} bytes |`,
           ),
         ].join("\n");
 
@@ -205,11 +229,23 @@ ${contextUpdatedLine}
 
 ${workspace.context}
 
-## Arquivos de contexto disponíveis
+## Arquivos de contexto do workspace
 
-Use \`read_workspace_context_file({ context_file_id: "..." })\` para acessar.
+Compartilhados entre todas as iniciativas. Use \`read_workspace_context_file({ context_file_id: "..." })\` para acessar.
 
-${catalogLines}
+${workspaceCatalogLines}
+
+## Arquivos das iniciativas
+
+Cada iniciativa carrega arquivos em quatro categorias semânticas:
+- **context** — entradas (humano forneceu; trate como fonte da verdade)
+- **discovery** — investigação rolando (você pode ler e escrever)
+- **output** — entregas finais (você produz)
+- **test-data** — amostras pra testar ideias (leia mas não trate como fonte da verdade)
+
+Você vê arquivos de **todas** as iniciativas do workspace, não só da iniciativa atual da task. Memória institucional importa: trabalhos passados (status \`done\`/\`archived\`) ainda são úteis como referência. Pra ler qualquer um, use o mesmo \`read_workspace_context_file({ context_file_id: "..." })\` com o id do arquivo.
+
+${initiativeCatalogLines}
 `;
 }
 
