@@ -6,8 +6,8 @@ import { buildToolCatalog, getToolDefinitions } from "./tools";
 import { executeToolUse } from "./tools/executor";
 import { getServerToolUses, getToolUses, getWebSearchResults } from "./message-blocks";
 import { persistUsage } from "./usage-metrics";
-import { getDefaultModel, getProvider } from "./providers";
-import type { ChatProvider } from "./providers";
+import { getProvider, resolveModel } from "./providers";
+import type { ChatProvider, ProviderId } from "./providers";
 import type { ChatEvent } from "./chat-events";
 
 // =============================================================================
@@ -43,6 +43,11 @@ export type RunChatLoopInput = {
   taskId: string;
   systemPromptInput: BuildSystemPromptInput;
   initialMessages: Anthropic.Messages.MessageParam[];
+  // (provider, model) tuple resolved by the caller via resolveModel(). The
+  // chat loop never reaches into the DB itself — the API route loads the
+  // Initiative + Task and hands the pair in.
+  provider: ProviderId;
+  model: string;
   emit: (event: ChatEvent) => void;
 };
 
@@ -50,11 +55,8 @@ export async function runChatLoop(input: RunChatLoopInput): Promise<void> {
   const { workspaceId, userId, taskId, systemPromptInput, emit } = input;
   const messages: Anthropic.Messages.MessageParam[] = [...input.initialMessages];
 
-  // PR 16 will read provider preference from the workspace row. For PR 14
-  // the chat loop stays single-provider; the seam is exercised but no UI
-  // gates it yet.
-  const provider = getProvider("anthropic");
-  const model = getDefaultModel(provider.id);
+  const provider = getProvider(input.provider);
+  const model = input.model;
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     // Rebuild request inputs each round so updates to context (e.g.,
@@ -288,3 +290,4 @@ async function auditServerToolUses(input: {
 
 export type { ChatProvider };
 export type { ChatEvent };
+export { resolveModel };

@@ -11,6 +11,10 @@ import {
   isInitiativeStatus,
   type InitiativeError,
 } from "@/lib/initiatives/types";
+import {
+  isProviderId,
+  isModelValidForProvider,
+} from "@/lib/claude/providers";
 import { uploadInitiativeFile } from "@/lib/initiative-files/upload-initiative-file";
 import { deleteInitiativeFile } from "@/lib/initiative-files/delete-initiative-file";
 import {
@@ -37,12 +41,34 @@ export async function createInitiativeAction(
   const workspaceId = formData.get("workspaceId");
   const name = formData.get("name");
   const description = formData.get("description");
+  const preferredProvider = formData.get("preferred_provider");
+  const defaultModel = formData.get("default_model");
 
   if (typeof workspaceId !== "string" || !workspaceId) {
     return { ok: false, error: "Workspace inválido." };
   }
   if (typeof name !== "string" || !name.trim()) {
     return { ok: false, error: "Dê um nome à iniciativa." };
+  }
+
+  // Validate provider + model pair if either is set. Either both apply or
+  // both fall back to the DB defaults.
+  let providerToInsert: string | undefined;
+  let defaultModelToInsert: string | null | undefined;
+  if (typeof preferredProvider === "string" && preferredProvider) {
+    if (!isProviderId(preferredProvider)) {
+      return { ok: false, error: `Provider inválido: ${preferredProvider}` };
+    }
+    providerToInsert = preferredProvider;
+    if (typeof defaultModel === "string" && defaultModel) {
+      if (!isModelValidForProvider(preferredProvider, defaultModel)) {
+        return {
+          ok: false,
+          error: `Modelo ${defaultModel} não pertence ao provider ${preferredProvider}.`,
+        };
+      }
+      defaultModelToInsert = defaultModel;
+    }
   }
 
   const access = await requireWorkspaceMember(workspaceId);
@@ -54,6 +80,8 @@ export async function createInitiativeAction(
     workspaceId,
     name,
     description: typeof description === "string" ? description : null,
+    preferred_provider: providerToInsert,
+    default_model: defaultModelToInsert,
   });
   if (!result.ok) {
     return { ok: false, error: friendlyInitiativeError(result.error) };
@@ -88,6 +116,34 @@ export async function updateInitiativeAction(
   if (typeof name === "string") patch.name = name;
   if (typeof description === "string") patch.description = description;
   if (typeof status === "string" && isInitiativeStatus(status)) patch.status = status;
+
+  const preferredProvider = formData.get("preferred_provider");
+  let patchedProvider: import("@/lib/claude/providers").ProviderId | undefined;
+  if (typeof preferredProvider === "string" && preferredProvider) {
+    if (!isProviderId(preferredProvider)) {
+      return { ok: false, error: `Provider inválido: ${preferredProvider}` };
+    }
+    patch.preferred_provider = preferredProvider;
+    patchedProvider = preferredProvider;
+  }
+  const defaultModel = formData.get("default_model");
+  if (typeof defaultModel === "string") {
+    // Empty string = clear the column. Specific value must match the provider
+    // currently in patch (when set in this same call). When provider is not
+    // patched here, accept the value loosely — the chat-loop resolution chain
+    // catches invalid pairs at request time.
+    if (defaultModel === "") {
+      patch.default_model = null;
+    } else {
+      if (patchedProvider && !isModelValidForProvider(patchedProvider, defaultModel)) {
+        return {
+          ok: false,
+          error: `Modelo ${defaultModel} não pertence ao provider ${patchedProvider}.`,
+        };
+      }
+      patch.default_model = defaultModel;
+    }
+  }
 
   const result = await updateInitiative(patch);
   if (!result.ok) {

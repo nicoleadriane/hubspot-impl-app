@@ -9,13 +9,18 @@ import {
 
 type InitiativeUpdate = Database["public"]["Tables"]["initiatives"]["Update"];
 
-// Updates name / description / status of an Initiative. All fields optional.
-// Status transitions are permissive — `archived` can re-open back to `open`.
+// Updates name / description / status / provider / default_model of an
+// Initiative. All fields optional. Status transitions are permissive —
+// `archived` can re-open back to `open`. Provider switch is allowed without
+// touching child Tasks — their preferred_model is lazily ignored at chat-loop
+// resolution time if it doesn't match the new provider (see ADR 0003).
 export async function updateInitiative(input: {
   initiativeId: string;
   name?: string;
   description?: string | null;
   status?: InitiativeStatus;
+  preferred_provider?: string;
+  default_model?: string | null;
 }): Promise<InitiativeResult<Initiative>> {
   const patch: InitiativeUpdate = {};
 
@@ -39,6 +44,13 @@ export async function updateInitiative(input: {
       };
     }
     patch.status = input.status;
+  }
+
+  if (input.preferred_provider !== undefined) {
+    patch.preferred_provider = input.preferred_provider;
+  }
+  if (input.default_model !== undefined) {
+    patch.default_model = input.default_model;
   }
 
   if (Object.keys(patch).length === 0) {

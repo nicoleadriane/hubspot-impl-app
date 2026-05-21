@@ -10,6 +10,7 @@ import {
   renderTemplate,
   type AutoVars,
 } from "@/lib/claude/prompt-templates";
+import { isModelValidForProvider, isProviderId } from "@/lib/claude/providers";
 
 export type UpdateTaskResult = { ok: boolean; error?: string };
 
@@ -82,6 +83,54 @@ export async function renderPromptTemplateAction(input: {
   });
 
   return { ok: true, rendered, templateId: template.id };
+}
+
+// Inline model selector on the chat header. The empty string clears the
+// override so resolution falls back to the Initiative's default_model. The
+// new model must belong to the Initiative's current provider — mismatch is
+// rejected here, even though the UI dropdown should already filter.
+export async function updateTaskModelAction(input: {
+  workspaceId: string;
+  taskId: string;
+  model: string; // empty string = clear
+}): Promise<UpdateTaskResult> {
+  const access = await requireWorkspaceMember(input.workspaceId);
+  if (!access.ok) return { ok: false, error: "Sem permissão para este workspace." };
+
+  const supabase = await createSupabaseServerClient();
+
+  if (input.model !== "") {
+    // Look up the Initiative's current provider to validate the pair.
+    const { data: task } = await supabase
+      .from("tasks")
+      .select("initiative_id, initiatives!inner(preferred_provider)")
+      .eq("id", input.taskId)
+      .maybeSingle<{
+        initiative_id: string;
+        initiatives: { preferred_provider: string };
+      }>();
+    if (!task) return { ok: false, error: "Task não encontrada." };
+    const providerId = task.initiatives.preferred_provider;
+    if (!isProviderId(providerId)) {
+      return { ok: false, error: `Provider inválido na iniciativa: ${providerId}` };
+    }
+    if (!isModelValidForProvider(providerId, input.model)) {
+      return {
+        ok: false,
+        error: `Modelo ${input.model} não pertence ao provider ${providerId} da iniciativa.`,
+      };
+    }
+  }
+
+  const { error } = await supabase
+    .from("tasks")
+    .update({ preferred_model: input.model === "" ? null : input.model })
+    .eq("id", input.taskId);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath(`/workspace/${input.workspaceId}/tasks/${input.taskId}`);
+  return { ok: true };
 }
 
 export async function updateTaskDescriptionAction(input: {

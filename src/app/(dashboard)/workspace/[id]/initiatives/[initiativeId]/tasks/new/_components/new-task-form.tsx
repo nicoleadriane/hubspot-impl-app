@@ -1,13 +1,37 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { createTaskAction, type CreateTaskState } from "../actions";
+import {
+  PROVIDER_LABELS,
+  PROVIDER_MODELS,
+  isProviderId,
+  type ProviderId,
+} from "@/lib/claude/providers";
 
 const INITIAL: CreateTaskState = { ok: true };
 
-export function NewTaskForm({ initiativeId }: { initiativeId: string }) {
+// The model dropdown is filtered by the Initiative's provider. The user can
+// either accept the Initiative's default model (empty selection) or pick a
+// specific override. We never let the user pick a model from another
+// provider's catalog here — that would generate a server-side mismatch.
+export function NewTaskForm({
+  initiativeId,
+  initiativeProvider,
+  initiativeDefaultModel,
+}: {
+  initiativeId: string;
+  initiativeProvider: string;
+  initiativeDefaultModel: string | null;
+}) {
   const [state, formAction, pending] = useActionState(createTaskAction, INITIAL);
+  const [model, setModel] = useState<string>("");
+
+  const providerId: ProviderId = isProviderId(initiativeProvider)
+    ? initiativeProvider
+    : "anthropic";
+  const modelsForProvider = PROVIDER_MODELS[providerId];
 
   return (
     <form action={formAction} className="space-y-3">
@@ -34,6 +58,29 @@ export function NewTaskForm({ initiativeId }: { initiativeId: string }) {
           placeholder="Detalhes do que precisa ser feito, restrições, dados de origem..."
           className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker resize-y"
         />
+      </label>
+
+      <label className="block">
+        <span className="text-[11px] mb-1 block">
+          Modelo{" "}
+          <span className="text-text-disabled">
+            ({PROVIDER_LABELS[providerId]} · padrão da iniciativa:{" "}
+            {initiativeDefaultModel ?? "default do provider"})
+          </span>
+        </span>
+        <select
+          name="preferred_model"
+          value={model}
+          onChange={(e) => setModel(e.target.value)}
+          className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker"
+        >
+          <option value="">Herdar da iniciativa</option>
+          {modelsForProvider.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.label} — {m.description}
+            </option>
+          ))}
+        </select>
       </label>
 
       {!state.ok && state.error && (

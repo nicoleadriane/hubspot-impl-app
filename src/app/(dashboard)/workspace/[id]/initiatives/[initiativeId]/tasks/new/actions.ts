@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireInitiativeMember } from "@/lib/auth/require-initiative-member";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { generateTaskTitle } from "@/lib/claude/helpers/generate-task-title";
+import { isModelValidForProvider, isProviderId } from "@/lib/claude/providers";
 
 export type CreateTaskState = { ok: boolean; error?: string };
 
@@ -24,6 +25,9 @@ export async function createTaskAction(
 
   let title = (formData.get("title") ?? "").toString().trim();
   const description = (formData.get("description") ?? "").toString().trim() || null;
+  const preferredModelRaw = formData.get("preferred_model");
+  const preferredModel =
+    typeof preferredModelRaw === "string" && preferredModelRaw ? preferredModelRaw : null;
 
   if (!title && !description) {
     return { ok: false, error: "Informe ao menos um título ou um escopo." };
@@ -43,6 +47,22 @@ export async function createTaskAction(
   }
   const workspaceId = access.initiative.workspace_id;
 
+  // Validate preferred_model against the Initiative's current provider.
+  // Mismatch is rejected at form-submit time (the UI dropdown should already
+  // filter, but a hand-crafted POST would slip through without this).
+  if (preferredModel) {
+    const providerId = access.initiative.preferred_provider;
+    if (!isProviderId(providerId)) {
+      return { ok: false, error: `Provider inválido na iniciativa: ${providerId}` };
+    }
+    if (!isModelValidForProvider(providerId, preferredModel)) {
+      return {
+        ok: false,
+        error: `Modelo ${preferredModel} não pertence ao provider ${providerId} desta iniciativa.`,
+      };
+    }
+  }
+
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("tasks")
@@ -53,6 +73,7 @@ export async function createTaskAction(
       description,
       status: "open",
       created_by: access.user.id,
+      preferred_model: preferredModel,
     })
     .select("id")
     .single();

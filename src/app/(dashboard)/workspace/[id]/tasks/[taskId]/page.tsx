@@ -9,6 +9,7 @@ import { INITIATIVE_FILE_CATEGORIES } from "@/lib/initiative-files/types";
 import { InitiativeSidebar } from "../../initiatives/[initiativeId]/_components/initiative-sidebar";
 import { ChatClient } from "./chat-client";
 import { IncompleteTurnBanner } from "./incomplete-turn-banner";
+import { TaskModelSelector } from "./_components/task-model-selector";
 import type { MessageRow } from "./message-bubble";
 
 type Params = { id: string; taskId: string };
@@ -30,7 +31,9 @@ export default async function TaskPage({
   const supabase = await createSupabaseServerClient();
   const { data: task } = await supabase
     .from("tasks")
-    .select("id, workspace_id, initiative_id, title, status, description, created_at")
+    .select(
+      "id, workspace_id, initiative_id, title, status, description, created_at, preferred_model",
+    )
     .eq("id", taskId)
     .maybeSingle();
 
@@ -47,7 +50,7 @@ export default async function TaskPage({
   const [initiativeResult, tasksCountResult, filesByCategoryResult, messagesResult] = await Promise.all([
     supabase
       .from("initiatives")
-      .select("id, name, status")
+      .select("id, name, status, preferred_provider, default_model")
       .eq("id", task.initiative_id)
       .maybeSingle(),
     supabase
@@ -114,9 +117,18 @@ export default async function TaskPage({
                 · {STATUS_LABEL[task.status] ?? task.status}
               </span>
             </div>
-            <div className="text-text-disabled">
-              criada em{" "}
-              {new Date(task.created_at).toLocaleDateString("pt-BR")}
+            <div className="flex items-center gap-3 text-text-disabled">
+              <TaskModelSelector
+                workspaceId={task.workspace_id}
+                taskId={task.id}
+                initiativeProvider={initiative.preferred_provider}
+                currentModel={task.preferred_model}
+                initiativeDefaultModel={initiative.default_model}
+              />
+              <span>
+                criada em{" "}
+                {new Date(task.created_at).toLocaleDateString("pt-BR")}
+              </span>
             </div>
           </div>
           {task.description && (

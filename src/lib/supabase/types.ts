@@ -291,9 +291,11 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string
+          default_model: string | null
           description: string | null
           id: string
           name: string
+          preferred_provider: string
           status: string
           updated_at: string
           workspace_id: string
@@ -301,9 +303,11 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by: string
+          default_model?: string | null
           description?: string | null
           id?: string
           name: string
+          preferred_provider?: string
           status?: string
           updated_at?: string
           workspace_id: string
@@ -311,9 +315,11 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string
+          default_model?: string | null
           description?: string | null
           id?: string
           name?: string
+          preferred_provider?: string
           status?: string
           updated_at?: string
           workspace_id?: string
@@ -428,6 +434,7 @@ export type Database = {
           description: string | null
           id: string
           initiative_id: string
+          preferred_model: string | null
           status: string
           title: string
           updated_at: string
@@ -439,6 +446,7 @@ export type Database = {
           description?: string | null
           id?: string
           initiative_id: string
+          preferred_model?: string | null
           status?: string
           title: string
           updated_at?: string
@@ -450,6 +458,7 @@ export type Database = {
           description?: string | null
           id?: string
           initiative_id?: string
+          preferred_model?: string | null
           status?: string
           title?: string
           updated_at?: string

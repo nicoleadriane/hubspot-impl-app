@@ -41,6 +41,8 @@ export default async function InitiativeOverviewPage({
         workspaceId={workspaceId}
         initiativeId={initiativeId}
         status={status}
+        preferredProvider={initiative.preferred_provider}
+        defaultModel={initiative.default_model}
       />
     </Panel>
   );

@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import type Anthropic from "@anthropic-ai/sdk";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadWorkspaceBundle } from "@/lib/workspace/load-workspace-bundle";
-import { runChatLoop, type ChatEvent } from "@/lib/claude/chat";
+import { runChatLoop, resolveModel, type ChatEvent } from "@/lib/claude/chat";
 import { getToolUses, getToolResultMap } from "@/lib/claude/message-blocks";
 
 // =============================================================================
@@ -30,6 +30,24 @@ export const runtime = "nodejs";
 
 type RouteContext = { params: Promise<{ taskId: string }> };
 
+// Shape of the embedded select for Initiative model preference. Supabase JS
+// types don't infer through the embedded resource cleanly when used with
+// maybeSingle<T>(), so we declare it explicitly.
+type TaskWithInitiative = {
+  id: string;
+  workspace_id: string;
+  initiative_id: string;
+  title: string;
+  status: string;
+  description: string | null;
+  created_at: string;
+  preferred_model: string | null;
+  initiatives: {
+    preferred_provider: string;
+    default_model: string | null;
+  };
+};
+
 export async function POST(req: NextRequest, { params }: RouteContext): Promise<Response> {
   const { taskId } = await params;
 
@@ -49,12 +67,18 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
   const supabase = await createSupabaseServerClient();
   const { data: task } = await supabase
     .from("tasks")
-    .select("id, workspace_id, title, status, description, created_at")
+    .select(
+      "id, workspace_id, initiative_id, title, status, description, created_at, preferred_model, initiatives!inner(preferred_provider, default_model)",
+    )
     .eq("id", taskId)
-    .maybeSingle();
+    .maybeSingle<TaskWithInitiative>();
   if (!task) {
     return new Response("Task não encontrada.", { status: 404 });
   }
+  const { provider, model } = resolveModel({
+    initiative: task.initiatives,
+    task: { preferred_model: task.preferred_model },
+  });
 
   const bundleResult = await loadWorkspaceBundle({ workspaceId: task.workspace_id });
   if (!bundleResult.ok) {
@@ -151,6 +175,8 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
           workspaceId: bundle.workspace.id,
           userId: user.id,
           taskId: task.id,
+          provider,
+          model,
           systemPromptInput: {
             workspace: {
               id: bundle.workspace.id,
