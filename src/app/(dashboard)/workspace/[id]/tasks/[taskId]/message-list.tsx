@@ -11,7 +11,7 @@ import {
   type ToolResultLookup,
 } from "./message-bubble";
 import { ToolCard } from "./tool-card";
-import type { StreamingToolCall } from "./use-chat";
+import type { ChatPhase, StreamingToolCall } from "./use-chat";
 
 // =============================================================================
 // Chronological message list. Synthetic tool_result rows are merged into the
@@ -27,6 +27,8 @@ type Props = {
   approvalsByToolUseId: Record<string, { expiresAt: string }>;
   streamingText: string;
   streamingToolCalls: StreamingToolCall[];
+  optimisticUserText: string | null;
+  phase: ChatPhase;
   onApprove: () => void;
   onReject: () => void;
 };
@@ -36,6 +38,8 @@ export function MessageList({
   approvalsByToolUseId,
   streamingText,
   streamingToolCalls,
+  optimisticUserText,
+  phase,
   onApprove,
   onReject,
 }: Props) {
@@ -57,11 +61,17 @@ export function MessageList({
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages.length, streamingText, streamingToolCalls.length]);
+  }, [messages.length, streamingText, streamingToolCalls.length, optimisticUserText]);
+
+  const showEmptyState =
+    messages.length === 0 &&
+    !streamingText &&
+    streamingToolCalls.length === 0 &&
+    !optimisticUserText;
 
   return (
     <div className="flex-1 overflow-y-auto px-4 py-3 bg-bg">
-      {messages.length === 0 && !streamingText && streamingToolCalls.length === 0 && (
+      {showEmptyState && (
         <div className="text-center text-text-disabled text-[12px] mt-8">
           Pronto. Sobre o que vamos trabalhar?
         </div>
@@ -78,6 +88,10 @@ export function MessageList({
         />
       ))}
 
+      {optimisticUserText && (
+        <OptimisticUserMessage text={optimisticUserText} failed={phase === "error"} />
+      )}
+
       {(streamingText || streamingToolCalls.length > 0) && (
         <StreamingTurn
           text={streamingText}
@@ -88,6 +102,27 @@ export function MessageList({
       )}
 
       <div ref={endRef} />
+    </div>
+  );
+}
+
+function OptimisticUserMessage({ text, failed }: { text: string; failed: boolean }) {
+  return (
+    <div className="flex flex-col items-end my-2 max-w-full">
+      <div
+        className={`max-w-[80%] bg-accent text-accent-text px-3 py-2 border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark outline outline-1 outline-border-darker${
+          failed ? " opacity-60" : ""
+        }`}
+      >
+        <div className="prose-chat text-[13px] leading-snug">
+          <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+            {text}
+          </ReactMarkdown>
+        </div>
+      </div>
+      <div className="text-[10px] text-text-disabled mt-0.5 px-1">
+        você · {failed ? "falhou" : "enviando…"}
+      </div>
     </div>
   );
 }

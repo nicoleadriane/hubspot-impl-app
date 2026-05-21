@@ -44,6 +44,16 @@ export function ChatClient({
   const [pendingMetadata, setPendingMetadata] =
     useState<SendMessageMetadata | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Optimistic user bubble — shown immediately on send, cleared once the
+  // server-component refresh brings back the canonical messages list.
+  // Clearing on `messages` prop change (not in onDone) avoids the empty
+  // gap between router.refresh() firing and the new server render arriving.
+  const [optimisticUserText, setOptimisticUserText] = useState<string | null>(null);
+  const [prevMessages, setPrevMessages] = useState(messages);
+  if (prevMessages !== messages) {
+    setPrevMessages(messages);
+    setOptimisticUserText(null);
+  }
 
   const handleDone = useCallback(() => {
     router.refresh();
@@ -53,6 +63,16 @@ export function ChatClient({
     taskId,
     onDone: handleDone,
   });
+
+  const dispatchSend = useCallback(
+    (content: string, metadata?: SendMessageMetadata) => {
+      const trimmed = content.trim();
+      if (!trimmed) return;
+      setOptimisticUserText(trimmed);
+      sendMessage(trimmed, metadata);
+    },
+    [sendMessage],
+  );
 
   const updateInput = useCallback((next: string) => {
     setInputValue(next);
@@ -65,13 +85,13 @@ export function ChatClient({
 
   const submitCurrent = useCallback(() => {
     if (!inputValue.trim()) return;
-    sendMessage(inputValue, pendingMetadata ?? undefined);
+    dispatchSend(inputValue, pendingMetadata ?? undefined);
     setInputValue("");
     setPendingMetadata(null);
-  }, [inputValue, pendingMetadata, sendMessage]);
+  }, [inputValue, pendingMetadata, dispatchSend]);
 
-  const handleApprove = useCallback(() => sendMessage("Aprovado, prossiga."), [sendMessage]);
-  const handleReject = useCallback(() => sendMessage("Cancelar."), [sendMessage]);
+  const handleApprove = useCallback(() => dispatchSend("Aprovado, prossiga."), [dispatchSend]);
+  const handleReject = useCallback(() => dispatchSend("Cancelar."), [dispatchSend]);
 
   const handlePickTemplate = useCallback((rendered: string, templateId: string) => {
     setInputValue(rendered);
@@ -95,6 +115,8 @@ export function ChatClient({
         approvalsByToolUseId={approvalsByToolUseId}
         streamingText={streamingText}
         streamingToolCalls={streamingToolCalls}
+        optimisticUserText={optimisticUserText}
+        phase={phase}
         onApprove={handleApprove}
         onReject={handleReject}
       />

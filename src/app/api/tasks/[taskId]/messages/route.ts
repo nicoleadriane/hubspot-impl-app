@@ -3,6 +3,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadWorkspaceBundle } from "@/lib/workspace/load-workspace-bundle";
 import { runChatLoop, type ChatEvent } from "@/lib/claude/chat";
+import { getToolUses, getToolResultMap } from "@/lib/claude/message-blocks";
 
 // =============================================================================
 // POST /api/tasks/[taskId]/messages
@@ -72,6 +73,14 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
     .eq("task_id", taskId)
     .order("created_at", { ascending: true });
 
+  // Workspace-wide Initiative Files (ADR 0002). One join lets us tag each
+  // entry with its Initiative's name + status so the model can weight
+  // active vs archived in the Context Catalog.
+  const { data: initiativeFileRows } = await supabase
+    .from("initiative_files")
+    .select("id, name, mime_type, size_bytes, category, initiatives(name, status)")
+    .eq("workspace_id", task.workspace_id);
+
   // Persist user message BEFORE opening the stream — guarantees the user's
   // input is durable even if the stream errors immediately.
   const userBlocks: Anthropic.Messages.ContentBlockParam[] = [
@@ -94,13 +103,27 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
     });
   }
 
-  const initialMessages: Anthropic.Messages.MessageParam[] = [
-    ...(existingMessages ?? []).map((m) => ({
-      role: m.role as "user" | "assistant",
-      content: m.content as unknown as Anthropic.Messages.ContentBlockParam[],
-    })),
+  // Sanitize history before handing it to Anthropic. Two repair passes:
+  //   1. repairOrphanToolUses — every `tool_use` must be followed by a
+  //      matching `tool_result`. Mid-flight failures (stop=max_tokens,
+  //      network drop, crash) can leave orphans. We splice synthetic
+  //      `tool_result` blocks of `is_error: true` in-memory.
+  //   2. collapseConsecutiveUserMessages — Anthropic requires alternation
+  //      between user and assistant. If the user sent multiple messages
+  //      while the chat was stuck (or while server-side state was being
+  //      repaired across turns), consecutive user rows pile up. We
+  //      concatenate their blocks into a single user turn before sending.
+  //
+  // Both repairs are in-memory only — original DB rows stay intact so the
+  // UI keeps the full history visible.
+  const historyParams: Anthropic.Messages.MessageParam[] = (existingMessages ?? []).map((m) => ({
+    role: m.role as "user" | "assistant",
+    content: m.content as unknown as Anthropic.Messages.ContentBlockParam[],
+  }));
+  const initialMessages: Anthropic.Messages.MessageParam[] = collapseConsecutiveUserMessages([
+    ...repairOrphanToolUses(historyParams),
     { role: "user", content: userBlocks },
-  ];
+  ]);
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
@@ -150,6 +173,15 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
               mimeType: f.mime_type,
               sizeBytes: f.size_bytes,
             })),
+            initiativeFiles: (initiativeFileRows ?? []).map((f) => ({
+              id: f.id,
+              name: f.name,
+              mimeType: f.mime_type,
+              sizeBytes: f.size_bytes,
+              category: f.category,
+              initiativeName: f.initiatives?.name ?? "?",
+              initiativeStatus: f.initiatives?.status ?? "?",
+            })),
           },
           initialMessages,
           emit,
@@ -196,4 +228,80 @@ function extractMetadata(body: unknown): Record<string, unknown> | null {
   const meta = (body as { metadata?: unknown }).metadata;
   if (typeof meta !== "object" || meta === null || Array.isArray(meta)) return null;
   return meta as Record<string, unknown>;
+}
+
+// Pre-flight repair of message history. For every assistant turn that
+// contains `tool_use` blocks, the API expects the NEXT message (or the next
+// user-role message) to carry `tool_result` blocks with matching ids. If
+// any id is missing, we splice a synthetic `tool_result` of `is_error: true`
+// in-place so the request goes through. We do not mutate the persisted DB
+// rows — the repair lives only in the request we forward to Anthropic.
+function repairOrphanToolUses(
+  history: Anthropic.Messages.MessageParam[],
+): Anthropic.Messages.MessageParam[] {
+  const out: Anthropic.Messages.MessageParam[] = [];
+  for (let i = 0; i < history.length; i++) {
+    const msg = history[i];
+    out.push(msg);
+
+    if (msg.role !== "assistant") continue;
+    const toolUses = getToolUses(msg.content);
+    if (toolUses.length === 0) continue;
+
+    const next = history[i + 1];
+    const existingResults =
+      next && next.role === "user" ? getToolResultMap(next.content) : new Map();
+    const missing = toolUses.filter((tu) => !existingResults.has(tu.id));
+    if (missing.length === 0) continue;
+
+    const recoveryBlocks: Anthropic.Messages.ContentBlockParam[] = missing.map((tu) => ({
+      type: "tool_result",
+      tool_use_id: tu.id,
+      content:
+        "Execução do tool foi interrompida antes de completar (provavelmente o turno anterior bateu no limite de tokens). Pode reemitir a chamada — desta vez deve completar.",
+      is_error: true,
+    }));
+
+    if (next && next.role === "user") {
+      // Prepend missing tool_results to the existing next-user message so
+      // both pair with the assistant's tool_use AND keep the user's text.
+      const existingBlocks = Array.isArray(next.content)
+        ? (next.content as Anthropic.Messages.ContentBlockParam[])
+        : [{ type: "text" as const, text: String(next.content) }];
+      // Replace the entry we'll push on the next iteration.
+      history[i + 1] = { role: "user", content: [...recoveryBlocks, ...existingBlocks] };
+    } else {
+      // No following message at all — append a fresh synthetic user message.
+      out.push({ role: "user", content: recoveryBlocks });
+    }
+  }
+  return out;
+}
+
+// Anthropic requires alternation between user and assistant messages. If
+// the persisted history has consecutive user turns (e.g. the user retried
+// while the chat was stuck), concatenate their blocks into a single user
+// turn so the API accepts the request.
+function collapseConsecutiveUserMessages(
+  messages: Anthropic.Messages.MessageParam[],
+): Anthropic.Messages.MessageParam[] {
+  const out: Anthropic.Messages.MessageParam[] = [];
+  for (const msg of messages) {
+    const last = out[out.length - 1];
+    if (last && last.role === "user" && msg.role === "user") {
+      const lastBlocks = blocksOf(last.content);
+      const newBlocks = blocksOf(msg.content);
+      out[out.length - 1] = { role: "user", content: [...lastBlocks, ...newBlocks] };
+    } else {
+      out.push(msg);
+    }
+  }
+  return out;
+}
+
+function blocksOf(
+  content: Anthropic.Messages.MessageParam["content"],
+): Anthropic.Messages.ContentBlockParam[] {
+  if (typeof content === "string") return [{ type: "text", text: content }];
+  return content as Anthropic.Messages.ContentBlockParam[];
 }

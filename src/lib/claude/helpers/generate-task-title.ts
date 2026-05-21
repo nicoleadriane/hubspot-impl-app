@@ -1,16 +1,17 @@
-import { anthropic, FAST_MODEL } from "../client";
+import { getFastModel, getProvider } from "../providers";
 
 // =============================================================================
 // One-shot helper that generates a short PT-BR title from a longer task
 // description. Per plan D8b:
-//   - Model: Haiku 4.5 (cheapest tier with good PT-BR output)
+//   - Model: fast/cheap tier of the active provider (Haiku 4.5 on Anthropic)
 //   - Non-streaming, max_tokens 30
 //   - Assistant prefill "Título: " + stop_sequence "\n" forces single-line
-//     output that Claude completes after the prefix
+//     output that the model completes after the prefix
 //
-// Used by the task creation form when the user submits a description without
-// a title. Failure paths fall back to a truncated description in the caller —
-// never blocks task creation.
+// Routes through the ChatProvider seam (plan D-PV1). Used by the task
+// creation form when the user submits a description without a title. Failure
+// paths fall back to a truncated description in the caller — never blocks
+// task creation.
 // =============================================================================
 
 const SYSTEM = `Você gera títulos curtos para tasks de implementação HubSpot.
@@ -30,12 +31,17 @@ export async function generateTaskTitle(input: {
     return { ok: false, reason: "empty_description" };
   }
 
+  // Task creation is workspace-scoped but provider preference (PR 16) hasn't
+  // landed yet — until then, helpers go through Anthropic.
+  const provider = getProvider("anthropic");
+  const model = getFastModel(provider.id);
+
   try {
-    const response = await anthropic.messages.create({
-      model: FAST_MODEL,
-      max_tokens: 30,
-      stop_sequences: ["\n"],
-      system: SYSTEM,
+    const response = await provider.createMessage({
+      model,
+      maxTokens: 30,
+      stopSequences: ["\n"],
+      systemBlocks: [{ type: "text", text: SYSTEM }],
       messages: [
         { role: "user", content: input.description },
         { role: "assistant", content: PREFILL },
@@ -47,9 +53,9 @@ export async function generateTaskTitle(input: {
       return { ok: false, reason: "no_text_block" };
     }
 
-    // Anthropic's prefill behaviour varies: sometimes the response text
-    // contains only Claude's continuation, sometimes it includes the prefill.
-    // Strip the prefix defensively, then trim.
+    // Prefill behaviour varies: sometimes the response text contains only
+    // the model's continuation, sometimes it includes the prefill. Strip
+    // the prefix defensively, then trim.
     const raw = block.text.startsWith(PREFILL) ? block.text.slice(PREFILL.length) : block.text;
     const title = raw.trim();
     if (!title) return { ok: false, reason: "empty_response" };

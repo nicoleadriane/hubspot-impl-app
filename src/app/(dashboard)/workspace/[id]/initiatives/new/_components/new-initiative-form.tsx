@@ -2,36 +2,40 @@
 
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
-import { createTaskAction, type CreateTaskState } from "../actions";
+import {
+  createInitiativeAction,
+  type CreateInitiativeState,
+} from "../../[initiativeId]/actions";
 
-const INITIAL: CreateTaskState = { ok: true };
+const INITIAL: CreateInitiativeState = { ok: true };
 
-export function NewTaskForm({ workspaceId }: { workspaceId: string }) {
-  const [state, formAction, pending] = useActionState(createTaskAction, INITIAL);
+export function NewInitiativeForm({ workspaceId }: { workspaceId: string }) {
+  const [state, formAction, pending] = useActionState(createInitiativeAction, INITIAL);
 
   return (
     <form action={formAction} className="space-y-3">
       <input type="hidden" name="workspaceId" value={workspaceId} />
 
       <label className="block">
-        <span className="text-[11px] mb-1 block">
-          Título <span className="text-text-disabled">(opcional — gerado do escopo se vazio)</span>
-        </span>
+        <span className="text-[11px] mb-1 block">Nome</span>
         <input
-          name="title"
-          maxLength={100}
-          placeholder="ex: Auditar duplicatas de contatos"
+          name="name"
+          maxLength={120}
+          required
+          placeholder="ex: Reavaliação de Proposta · Reunião semanal 13/05 · Upload de leads"
           className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker"
           autoFocus
         />
       </label>
 
       <label className="block">
-        <span className="text-[11px] mb-1 block">Escopo</span>
+        <span className="text-[11px] mb-1 block">
+          Descrição <span className="text-text-disabled">(opcional)</span>
+        </span>
         <textarea
           name="description"
-          rows={6}
-          placeholder="Detalhes do que precisa ser feito, restrições, dados de origem..."
+          rows={4}
+          placeholder="Contexto, escopo, restrições, link pra material original..."
           className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker resize-y"
         />
       </label>
@@ -43,7 +47,7 @@ export function NewTaskForm({ workspaceId }: { workspaceId: string }) {
       )}
 
       <Button type="submit" disabled={pending}>
-        {pending ? "Criando…" : "Criar task"}
+        {pending ? "Criando…" : "Criar iniciativa"}
       </Button>
     </form>
   );

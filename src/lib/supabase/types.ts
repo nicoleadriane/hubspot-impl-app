@@ -72,6 +72,7 @@ export type Database = {
         Row: {
           cache_creation_input_tokens: number
           cache_read_input_tokens: number
+          cost_micro_usd: number
           created_at: string
           id: string
           input_tokens: number
@@ -85,6 +86,7 @@ export type Database = {
         Insert: {
           cache_creation_input_tokens?: number
           cache_read_input_tokens?: number
+          cost_micro_usd?: number
           created_at?: string
           id?: string
           input_tokens: number
@@ -98,6 +100,7 @@ export type Database = {
         Update: {
           cache_creation_input_tokens?: number
           cache_read_input_tokens?: number
+          cost_micro_usd?: number
           created_at?: string
           id?: string
           input_tokens?: number
@@ -214,6 +217,118 @@ export type Database = {
           },
         ]
       }
+      initiative_files: {
+        Row: {
+          category: string
+          description: string | null
+          id: string
+          initiative_id: string
+          mime_type: string
+          name: string
+          size_bytes: number
+          storage_path: string
+          uploaded_at: string
+          uploaded_by: string
+          workspace_id: string
+        }
+        Insert: {
+          category: string
+          description?: string | null
+          id?: string
+          initiative_id: string
+          mime_type: string
+          name: string
+          size_bytes: number
+          storage_path: string
+          uploaded_at?: string
+          uploaded_by: string
+          workspace_id: string
+        }
+        Update: {
+          category?: string
+          description?: string | null
+          id?: string
+          initiative_id?: string
+          mime_type?: string
+          name?: string
+          size_bytes?: number
+          storage_path?: string
+          uploaded_at?: string
+          uploaded_by?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "initiative_files_initiative_id_fkey"
+            columns: ["initiative_id"]
+            isOneToOne: false
+            referencedRelation: "initiatives"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "initiative_files_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "initiative_files_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      initiatives: {
+        Row: {
+          created_at: string
+          created_by: string
+          description: string | null
+          id: string
+          name: string
+          status: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          description?: string | null
+          id?: string
+          name: string
+          status?: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          id?: string
+          name?: string
+          status?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "initiatives_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "initiatives_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       messages: {
         Row: {
           attachments: Json
@@ -306,6 +421,7 @@ export type Database = {
           created_by: string
           description: string | null
           id: string
+          initiative_id: string
           status: string
           title: string
           updated_at: string
@@ -316,6 +432,7 @@ export type Database = {
           created_by: string
           description?: string | null
           id?: string
+          initiative_id: string
           status?: string
           title: string
           updated_at?: string
@@ -326,6 +443,7 @@ export type Database = {
           created_by?: string
           description?: string | null
           id?: string
+          initiative_id?: string
           status?: string
           title?: string
           updated_at?: string
@@ -337,6 +455,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_initiative_id_fkey"
+            columns: ["initiative_id"]
+            isOneToOne: false
+            referencedRelation: "initiatives"
             referencedColumns: ["id"]
           },
           {
@@ -631,9 +756,42 @@ export type Database = {
           },
         ]
       }
+      v_task_costs: {
+        Row: {
+          calls: number | null
+          last_used_at: string | null
+          task_id: string | null
+          total_cache_creation_tokens: number | null
+          total_cache_read_tokens: number | null
+          total_cost_micro_usd: number | null
+          total_input_tokens: number | null
+          total_output_tokens: number | null
+          workspace_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "claude_usage_metrics_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "claude_usage_metrics_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       current_clerk_user_id: { Args: never; Returns: string }
+      is_initiative_member: {
+        Args: { _initiative_id: string }
+        Returns: boolean
+      }
       is_task_member: { Args: { _task_id: string }; Returns: boolean }
       is_workspace_member: { Args: { _workspace_id: string }; Returns: boolean }
       is_workspace_owner: { Args: { _workspace_id: string }; Returns: boolean }

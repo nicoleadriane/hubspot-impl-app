@@ -6,6 +6,8 @@ import * as updateClientContext from "./update-client-context";
 import * as createHubspotObject from "./create-hubspot-object";
 import * as updateHubspotObject from "./update-hubspot-object";
 import * as bulkUpsertHubspotObjects from "./bulk-upsert-hubspot-objects";
+import * as createHubspotProperty from "./create-hubspot-property";
+import * as bulkCreateHubspotProperties from "./bulk-create-hubspot-properties";
 import type { Tool, ToolContext } from "./types";
 
 // =============================================================================
@@ -33,6 +35,8 @@ const SOURCES: Array<{
   createHubspotObject,
   updateHubspotObject,
   bulkUpsertHubspotObjects,
+  createHubspotProperty,
+  bulkCreateHubspotProperties,
 ];
 
 export function buildToolCatalog(ctx: ToolContext): Tool[] {
