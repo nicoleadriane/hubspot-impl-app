@@ -11,6 +11,7 @@ import { UploadContextForm } from "./_components/upload-context-form";
 import { DeleteContextButton } from "./_components/delete-context-button";
 import { InitiativeStatusBadge } from "./_components/initiative-status-badge";
 import { ContextPanel } from "./_components/context-panel";
+import { MembersPanel } from "./_components/members-panel";
 
 // =============================================================================
 // Workspace home — Client-level overview.
@@ -34,8 +35,9 @@ export default async function WorkspacePage({
 
   const bundleResult = await loadWorkspaceBundle({ workspaceId: id });
   if (!bundleResult.ok) notFound();
-  const { bundle } = bundleResult;
+  const { user, bundle } = bundleResult;
   const { workspace, client } = bundle;
+  const isOwner = workspace.created_by === user.id;
 
   // Workspace home keeps using getHubspotConnectionStatus for the rich
   // state enum (disconnected | connected | revoked) the ConnectHubspotButton
@@ -178,6 +180,8 @@ export default async function WorkspacePage({
           </table>
         )}
       </Panel>
+
+      <MembersPanel workspaceId={workspace.id} isOwner={isOwner} />
 
       <Panel title="Contexto do cliente">
         <ContextPanel
