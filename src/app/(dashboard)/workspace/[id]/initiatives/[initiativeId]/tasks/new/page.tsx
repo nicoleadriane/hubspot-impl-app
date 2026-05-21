@@ -22,7 +22,11 @@ export default async function NewTaskPage({
         <p className="text-text-disabled text-[11px] mb-3">
           Iniciativa: <strong>{access.initiative.name}</strong>
         </p>
-        <NewTaskForm initiativeId={initiativeId} />
+        <NewTaskForm
+          initiativeId={initiativeId}
+          initiativeProvider={access.initiative.preferred_provider}
+          initiativeDefaultModel={access.initiative.default_model}
+        />
         <div className="mt-3 pt-3 border-t border-t-border-dark">
           <Link
             href={`/workspace/${workspaceId}/initiatives/${initiativeId}`}

@@ -10,6 +10,8 @@ export async function createInitiative(input: {
   workspaceId: string;
   name: string;
   description?: string | null;
+  preferred_provider?: string;
+  default_model?: string | null;
 }): Promise<InitiativeResult<Initiative>> {
   const trimmedName = input.name.trim();
   if (!trimmedName) {
@@ -22,14 +24,25 @@ export async function createInitiative(input: {
   }
 
   const supabase = await createSupabaseServerClient();
+  const insertRow: {
+    workspace_id: string;
+    name: string;
+    description: string | null;
+    created_by: string;
+    preferred_provider?: string;
+    default_model?: string | null;
+  } = {
+    workspace_id: input.workspaceId,
+    name: trimmedName,
+    description: input.description?.trim() || null,
+    created_by: userResult.user.id,
+  };
+  if (input.preferred_provider) insertRow.preferred_provider = input.preferred_provider;
+  if (input.default_model !== undefined) insertRow.default_model = input.default_model;
+
   const { data, error } = await supabase
     .from("initiatives")
-    .insert({
-      workspace_id: input.workspaceId,
-      name: trimmedName,
-      description: input.description?.trim() || null,
-      created_by: userResult.user.id,
-    })
+    .insert(insertRow)
     .select("*")
     .single();
 
