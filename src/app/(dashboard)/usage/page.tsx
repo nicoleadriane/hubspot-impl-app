@@ -169,19 +169,19 @@ export default async function UsagePage() {
                     {r.taskTitle}
                   </Link>
                 </Td>
-                <Td className="text-right font-mono text-[11px]">
+                <Td className="text-right tabular-nums text-[13px] font-bold">
                   {formatTokenCount(r.inputTokens)}
                 </Td>
-                <Td className="text-right font-mono text-[11px]">
+                <Td className="text-right tabular-nums text-[13px] font-bold">
                   {formatTokenCount(r.outputTokens)}
                 </Td>
-                <Td className="text-right font-mono text-[11px]">
+                <Td className="text-right tabular-nums text-[13px] font-bold">
                   {r.cacheHitPct === null ? "—" : `${Math.round(r.cacheHitPct)}%`}
                 </Td>
-                <Td className="text-right font-mono text-[11px]">
+                <Td className="text-right tabular-nums text-[13px] font-bold">
                   {formatCost(r.costMicroUsd)}
                 </Td>
-                <Td className="font-mono text-[11px] text-text-disabled">
+                <Td className="text-[12px] text-text-disabled">
                   {formatTools(r.tools)}
                 </Td>
               </tr>
