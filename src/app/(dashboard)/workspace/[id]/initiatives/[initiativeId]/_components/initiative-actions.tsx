@@ -54,6 +54,9 @@ export function InitiativeActions({
   // Pending-provider-change state for the alert modal.
   const [pendingProvider, setPendingProvider] = useState<ProviderId | null>(null);
   const [savingProvider, startProviderTransition] = useTransition();
+  // Separate transition so the model dropdown can show its own pending state
+  // without flickering when the provider modal is also in flight.
+  const [savingModel, startModelTransition] = useTransition();
 
   // Local mirror of the provider/model selects. We keep these in component
   // state instead of submitting a form on every change because (a) the
@@ -104,11 +107,16 @@ export function InitiativeActions({
   function onModelChange(e: React.ChangeEvent<HTMLSelectElement>) {
     const next = e.target.value;
     setModelLocal(next);
-    const fd = new FormData();
-    fd.set("workspaceId", workspaceId);
-    fd.set("initiativeId", initiativeId);
-    fd.set("default_model", next);
-    updateAction(fd);
+    // The action returned by useActionState must be invoked inside a
+    // transition when called manually (i.e., not via <form action={...}>).
+    // Without the wrap, React warns that isPending tracking is unreliable.
+    startModelTransition(() => {
+      const fd = new FormData();
+      fd.set("workspaceId", workspaceId);
+      fd.set("initiativeId", initiativeId);
+      fd.set("default_model", next);
+      updateAction(fd);
+    });
   }
 
   return (
@@ -192,7 +200,7 @@ export function InitiativeActions({
           <select
             value={modelLocal}
             onChange={onModelChange}
-            disabled={updatePending || savingProvider}
+            disabled={savingModel || savingProvider}
             className="px-2 py-0.5 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker"
           >
             <option value="">Default do provider</option>
