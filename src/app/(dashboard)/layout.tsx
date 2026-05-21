@@ -31,7 +31,7 @@ export default function DashboardLayout({
           Home
         </Link>
         <Link href="/clients" className="text-accent underline">
-          Clients
+          Clientes
         </Link>
         <div className="ml-auto">
           <UserButton />
@@ -40,7 +40,8 @@ export default function DashboardLayout({
 
       <aside className="row-start-3 bg-surface border-r border-r-border-dark p-2 overflow-auto">
         <nav className="flex flex-col gap-1">
-          <SidebarLink href="/clients">Clients</SidebarLink>
+          <SidebarLink href="/clients">Clientes</SidebarLink>
+          <SidebarLink href="/usage">Uso</SidebarLink>
         </nav>
       </aside>
 

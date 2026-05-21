@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Panel } from "@/components/ui/panel";
+import { formatCost } from "@/lib/format/cost";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadWorkspaceBundle } from "@/lib/workspace/load-workspace-bundle";
 import { getHubspotConnectionStatus } from "@/lib/workspace/get-hubspot-connection-status";
@@ -262,12 +263,3 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-// Renders cost in USD with adaptive precision so tiny per-task costs (~$0.001)
-// are still legible. Above $1 we show 2 decimals; below, 4. Zero shows as "—"
-// to distinguish never-used tasks (no usage rows) from genuinely cheap ones.
-function formatCost(microUsd: number): string {
-  if (microUsd <= 0) return "—";
-  const usd = microUsd / 1_000_000;
-  if (usd >= 1) return `$${usd.toFixed(2)}`;
-  return `$${usd.toFixed(4)}`;
-}
