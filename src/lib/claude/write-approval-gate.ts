@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { recordAuditLog } from "./audit-log";
 import type { Tool, ToolContext, ToolResult, ToolResultContent } from "./tools/types";
 import { getToolUses } from "./message-blocks";
 
@@ -122,8 +123,10 @@ async function runDryRun(
   const durationMs = Date.now() - startedAt;
 
   if (result.isError) {
-    await recordAudit({
-      ctx: input.ctx,
+    await recordAuditLog({
+      workspaceId: input.ctx.workspaceId,
+      userId: input.ctx.userId,
+      claudeMessageId: input.ctx.claudeMessageId,
       toolName: input.toolUse.name,
       input: input.toolUse.input,
       result: { content: result.content, dry_run: true },
@@ -155,8 +158,10 @@ async function runDryRun(
     console.error("[pending_write_approvals] insert failed:", error.message);
   }
 
-  await recordAudit({
-    ctx: input.ctx,
+  await recordAuditLog({
+    workspaceId: input.ctx.workspaceId,
+    userId: input.ctx.userId,
+    claudeMessageId: input.ctx.claudeMessageId,
     toolName: input.toolUse.name,
     input: input.toolUse.input,
     result: { content: result.content, dry_run: true },
@@ -189,8 +194,10 @@ async function runReal(
     const message =
       "Pré-visualização expirou ou não foi encontrada para este input. Refaça o dry-run primeiro (chame o tool sem dry_run ou com dry_run: true) para gerar uma nova pré-visualização e aguardar nova aprovação.";
     const durationMs = Date.now() - startedAt;
-    await recordAudit({
-      ctx: input.ctx,
+    await recordAuditLog({
+      workspaceId: input.ctx.workspaceId,
+      userId: input.ctx.userId,
+      claudeMessageId: input.ctx.claudeMessageId,
       toolName: input.toolUse.name,
       input: input.toolUse.input,
       result: { content: message },
@@ -205,8 +212,10 @@ async function runReal(
   const rate = await checkAndIncrementRate({ workspaceId: input.ctx.workspaceId, writeCount });
   if (!rate.ok) {
     const durationMs = Date.now() - startedAt;
-    await recordAudit({
-      ctx: input.ctx,
+    await recordAuditLog({
+      workspaceId: input.ctx.workspaceId,
+      userId: input.ctx.userId,
+      claudeMessageId: input.ctx.claudeMessageId,
       toolName: input.toolUse.name,
       input: input.toolUse.input,
       result: { content: rate.message },
@@ -224,8 +233,10 @@ async function runReal(
   await admin.from("pending_write_approvals").delete().eq("id", approval.id);
 
   const durationMs = Date.now() - startedAt;
-  await recordAudit({
-    ctx: input.ctx,
+  await recordAuditLog({
+    workspaceId: input.ctx.workspaceId,
+    userId: input.ctx.userId,
+    claudeMessageId: input.ctx.claudeMessageId,
     toolName: input.toolUse.name,
     input: input.toolUse.input,
     result: { content: result.content, dry_run: false },
@@ -336,32 +347,6 @@ function countWrites(toolUse: { name: string; input: unknown }): number {
   if (!isObj(toolUse.input)) return 1;
   const records = (toolUse.input as { records?: unknown }).records;
   return Array.isArray(records) ? Math.max(1, records.length) : 1;
-}
-
-// -- Audit (internal) --------------------------------------------------------
-
-async function recordAudit(params: {
-  ctx: ToolContext;
-  toolName: string;
-  input: unknown;
-  result: unknown;
-  isError: boolean;
-  durationMs: number;
-}): Promise<void> {
-  const admin = createSupabaseAdminClient();
-  const { error } = await admin.from("audit_log").insert({
-    workspace_id: params.ctx.workspaceId,
-    user_id: params.ctx.userId,
-    tool_name: params.toolName,
-    input: params.input as never,
-    result: params.result as never,
-    is_error: params.isError,
-    duration_ms: params.durationMs,
-    claude_message_id: params.ctx.claudeMessageId,
-  });
-  if (error) {
-    console.error("[audit_log] insert failed:", error.message);
-  }
 }
 
 // -- Safe execution wrapper --------------------------------------------------

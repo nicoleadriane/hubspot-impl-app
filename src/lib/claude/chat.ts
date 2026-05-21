@@ -1,5 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { recordAuditLog } from "./audit-log";
 import { buildSystemPrompt, type BuildSystemPromptInput } from "./system-prompt";
 import { buildToolCatalog, getToolDefinitions } from "./tools";
 import { executeToolUse } from "./tools/executor";
@@ -248,7 +249,6 @@ async function auditServerToolUses(input: {
   if (serverUses.length === 0) return;
 
   const searchResults = getWebSearchResults(finalMessage.content);
-  const admin = createSupabaseAdminClient();
 
   for (const use of serverUses) {
     const resultBlock = searchResults.find((r) => r.tool_use_id === use.id);
@@ -264,18 +264,15 @@ async function auditServerToolUses(input: {
       "type" in rawResult &&
       (rawResult as { type?: unknown }).type === "web_search_tool_result_error";
 
-    const { error: auditErr } = await admin.from("audit_log").insert({
-      workspace_id: ctx.workspaceId,
-      user_id: ctx.userId,
-      tool_name: use.name,
-      input: use.input as never,
-      result: rawResult as never,
-      is_error: isError,
-      claude_message_id: ctx.claudeMessageId,
+    await recordAuditLog({
+      workspaceId: ctx.workspaceId,
+      userId: ctx.userId,
+      claudeMessageId: ctx.claudeMessageId,
+      toolName: use.name,
+      input: use.input,
+      result: rawResult,
+      isError,
     });
-    if (auditErr) {
-      console.error("[audit_log] server_tool_use insert failed:", auditErr.message);
-    }
 
     emit({
       type: "tool_executed",

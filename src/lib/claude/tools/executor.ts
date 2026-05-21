@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { recordAuditLog } from "../audit-log";
 import { attemptWriteTool } from "../write-approval-gate";
 import type { Tool, ToolContext, ToolResult, ToolResultBlock, ToolResultContent } from "./types";
 import { MAX_TOOL_RESULT_BYTES, WRITE_TOOL_NAMES } from "./types";
@@ -43,8 +43,10 @@ export async function executeToolUse(input: ExecuteToolUseInput): Promise<Execut
 
   if (!tool) {
     const content = `Tool "${toolUse.name}" não existe no catálogo. Tools disponíveis: ${catalog.map((t) => t.definition.name).join(", ")}.`;
-    await persistAudit({
-      ctx,
+    await recordAuditLog({
+      workspaceId: ctx.workspaceId,
+      userId: ctx.userId,
+      claudeMessageId: ctx.claudeMessageId,
       toolName: toolUse.name,
       input: toolUse.input,
       result: { content },
@@ -74,8 +76,10 @@ export async function executeToolUse(input: ExecuteToolUseInput): Promise<Execut
   const durationMs = Date.now() - startedAt;
   const capped = applySizeCap(result);
 
-  await persistAudit({
-    ctx,
+  await recordAuditLog({
+    workspaceId: ctx.workspaceId,
+    userId: ctx.userId,
+    claudeMessageId: ctx.claudeMessageId,
     toolName: toolUse.name,
     input: toolUse.input,
     result: { content: capped.content },
@@ -206,28 +210,3 @@ function truncateUtf8(input: string, maxBytes: number): string {
   return out;
 }
 
-async function persistAudit(params: {
-  ctx: ToolContext;
-  toolName: string;
-  input: unknown;
-  result: unknown;
-  isError: boolean;
-  durationMs: number;
-}): Promise<void> {
-  const admin = createSupabaseAdminClient();
-  // Best-effort: a failed audit insert must not break the chat loop. Log and
-  // continue. Production would surface this to an observability channel.
-  const { error } = await admin.from("audit_log").insert({
-    workspace_id: params.ctx.workspaceId,
-    user_id: params.ctx.userId,
-    tool_name: params.toolName,
-    input: params.input as never,
-    result: params.result as never,
-    is_error: params.isError,
-    duration_ms: params.durationMs,
-    claude_message_id: params.ctx.claudeMessageId,
-  });
-  if (error) {
-    console.error("[audit_log] insert failed:", error.message);
-  }
-}
