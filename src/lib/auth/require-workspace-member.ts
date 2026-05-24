@@ -1,5 +1,6 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
+import { reconcilePendingInvitations } from "@/lib/workspace-members/reconcile-invitations";
 import { requireUser, type AuthUser } from "./require-user";
 
 export type Workspace = Database["public"]["Tables"]["workspaces"]["Row"];
@@ -22,6 +23,13 @@ export type RequireWorkspaceMemberResult =
 // The Supabase server client is RLS-aware via the Clerk JWT bridge, so the
 // `select(*)` already returns null for workspaces the caller can't see. The
 // explicit `created_by` check is unnecessary here; PostgREST + RLS does it.
+//
+// Inline invitation reconciliation: Clerk's invitation flow redirects users
+// to /workspace/{id} synchronously after signup, but the `user.created`
+// webhook that creates the workspace_members row arrives async. When the
+// initial RLS check fails, we try reconcilePendingInvitations once before
+// declaring `forbidden` — if the caller has a pending invitation for their
+// email, this turns the would-be 404 into a normal page load.
 export async function requireWorkspaceMember(
   workspaceId: string,
 ): Promise<RequireWorkspaceMemberResult> {
@@ -29,14 +37,26 @@ export async function requireWorkspaceMember(
   if (!userResult.ok) return userResult;
 
   const supabase = await createSupabaseServerClient();
-  const { data: workspace, error } = await supabase
+  const initial = await supabase
     .from("workspaces")
     .select("*")
     .eq("id", workspaceId)
     .maybeSingle();
 
-  if (error) return { ok: false, reason: "not_found" };
-  if (!workspace) return { ok: false, reason: "forbidden" };
+  if (initial.error) return { ok: false, reason: "not_found" };
+  if (initial.data) return { ok: true, user: userResult.user, workspace: initial.data };
 
-  return { ok: true, user: userResult.user, workspace };
+  const reconciled = await reconcilePendingInvitations({
+    userId: userResult.user.id,
+    email: userResult.user.email,
+  });
+  if (reconciled === 0) return { ok: false, reason: "forbidden" };
+
+  const retry = await supabase
+    .from("workspaces")
+    .select("*")
+    .eq("id", workspaceId)
+    .maybeSingle();
+  if (retry.error || !retry.data) return { ok: false, reason: "forbidden" };
+  return { ok: true, user: userResult.user, workspace: retry.data };
 }

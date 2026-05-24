@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { Webhook } from "svix";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { reconcilePendingInvitations } from "@/lib/workspace-members/reconcile-invitations";
 
 // =============================================================================
 // POST /api/clerk-webhooks
@@ -100,50 +101,5 @@ async function handleUserCreated(event: ClerkUserCreatedEvent): Promise<void> {
     // Continue — invitation reconciliation may still be useful.
   }
 
-  // Find pending invitations matching this email. Multiple workspaces may
-  // have invited the same person; one signup accepts all of them.
-  const { data: pendingInvites, error: lookupErr } = await admin
-    .from("workspace_invitations")
-    .select("id, workspace_id")
-    .ilike("email", primaryEmail)
-    .is("revoked_at", null)
-    .is("accepted_at", null);
-
-  if (lookupErr) {
-    console.error("[clerk-webhook] invitations lookup failed:", lookupErr.message);
-    return;
-  }
-  if (!pendingInvites || pendingInvites.length === 0) {
-    // Normal: regular signup that wasn't via a workspace invite.
-    return;
-  }
-
-  for (const invite of pendingInvites) {
-    const { error: memberErr } = await admin
-      .from("workspace_members")
-      .insert({ workspace_id: invite.workspace_id, user_id: user.id });
-    if (memberErr) {
-      console.error(
-        "[clerk-webhook] workspace_members insert failed for invite",
-        invite.id,
-        memberErr.message,
-      );
-      continue;
-    }
-
-    const { error: markErr } = await admin
-      .from("workspace_invitations")
-      .update({
-        accepted_at: new Date().toISOString(),
-        accepted_user_id: user.id,
-      })
-      .eq("id", invite.id);
-    if (markErr) {
-      console.error(
-        "[clerk-webhook] invitation accept-mark failed:",
-        invite.id,
-        markErr.message,
-      );
-    }
-  }
+  await reconcilePendingInvitations({ userId: user.id, email: primaryEmail });
 }
