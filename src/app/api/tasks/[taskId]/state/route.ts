@@ -1,6 +1,5 @@
 import type { NextRequest } from "next/server";
-import { requireUser } from "@/lib/auth/require-user";
-import { requireWorkspaceMember } from "@/lib/auth/require-workspace-member";
+import { requireTaskMember } from "@/lib/auth/require-task-member";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 // =============================================================================
@@ -27,27 +26,25 @@ type RouteContext = { params: Promise<{ taskId: string }> };
 export async function GET(_req: NextRequest, { params }: RouteContext): Promise<Response> {
   const { taskId } = await params;
 
-  const userResult = await requireUser();
-  if (!userResult.ok) {
-    return new Response("Não autenticado.", { status: 401 });
-  }
-
-  const supabase = await createSupabaseServerClient();
-  const { data: task } = await supabase
-    .from("tasks")
-    .select("id, workspace_id, title, status, description, created_at")
-    .eq("id", taskId)
-    .maybeSingle();
-  if (!task) {
-    return new Response("Task não encontrada.", { status: 404 });
-  }
-
-  const wsResult = await requireWorkspaceMember(task.workspace_id);
-  if (!wsResult.ok) {
+  const access = await requireTaskMember(taskId);
+  if (!access.ok) {
+    if (access.reason === "not_signed_in") {
+      return new Response("Não autenticado.", { status: 401 });
+    }
+    if (access.reason === "user_sync_failed") {
+      return new Response(`Falha ao sincronizar usuário: ${access.message}`, { status: 500 });
+    }
     return new Response("Acesso negado.", { status: 403 });
   }
+  const { task } = access;
 
-  const [messagesResp, approvalsResp] = await Promise.all([
+  const supabase = await createSupabaseServerClient();
+  const [workspaceResp, messagesResp, approvalsResp] = await Promise.all([
+    supabase
+      .from("workspaces")
+      .select("id, name, context, context_updated_at")
+      .eq("id", task.workspace_id)
+      .maybeSingle(),
     supabase
       .from("messages")
       .select("id, role, content, synthetic, metadata, created_at")
@@ -59,6 +56,9 @@ export async function GET(_req: NextRequest, { params }: RouteContext): Promise<
       .eq("workspace_id", task.workspace_id)
       .gt("expires_at", new Date().toISOString()),
   ]);
+  if (!workspaceResp.data) {
+    return new Response("Workspace não encontrado.", { status: 404 });
+  }
 
   return Response.json({
     task: {
@@ -69,10 +69,10 @@ export async function GET(_req: NextRequest, { params }: RouteContext): Promise<
       created_at: task.created_at,
     },
     workspace: {
-      id: wsResult.workspace.id,
-      name: wsResult.workspace.name,
-      context: wsResult.workspace.context,
-      context_updated_at: wsResult.workspace.context_updated_at,
+      id: workspaceResp.data.id,
+      name: workspaceResp.data.name,
+      context: workspaceResp.data.context,
+      context_updated_at: workspaceResp.data.context_updated_at,
     },
     messages: messagesResp.data ?? [],
     pendingApprovals: approvalsResp.data ?? [],
