@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import type Anthropic from "@anthropic-ai/sdk";
+import { requireTaskMember } from "@/lib/auth/require-task-member";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadWorkspaceBundle } from "@/lib/workspace/load-workspace-bundle";
 import { runChatLoop, resolveModel, type ChatEvent } from "@/lib/claude/chat";
@@ -18,9 +19,10 @@ import { getToolUses, getToolResultMap } from "@/lib/claude/message-blocks";
 // same endpoint; the server makes no distinction. Future: accept content
 // block arrays if user can attach inline files (deferred).
 //
-// Auth: requireWorkspaceMember(task.workspace_id). RLS on the messages table
-// also enforces membership, but the explicit gate gives us clearer 4xx
-// responses before opening the stream.
+// Auth: requireTaskMember(taskId) gates the request and yields the Task row
+// in one call. loadWorkspaceBundle is then called for the Client + HubSpot +
+// Context Files projection — its internal requireWorkspaceMember succeeds
+// trivially because Task membership implies Workspace membership.
 // =============================================================================
 
 export const dynamic = "force-dynamic";
@@ -29,24 +31,6 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 type RouteContext = { params: Promise<{ taskId: string }> };
-
-// Shape of the embedded select for Initiative model preference. Supabase JS
-// types don't infer through the embedded resource cleanly when used with
-// maybeSingle<T>(), so we declare it explicitly.
-type TaskWithInitiative = {
-  id: string;
-  workspace_id: string;
-  initiative_id: string;
-  title: string;
-  status: string;
-  description: string | null;
-  created_at: string;
-  preferred_model: string | null;
-  initiatives: {
-    preferred_provider: string;
-    default_model: string | null;
-  };
-};
 
 export async function POST(req: NextRequest, { params }: RouteContext): Promise<Response> {
   const { taskId } = await params;
@@ -64,23 +48,34 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
   }
   const userMetadata = extractMetadata(body);
 
-  const supabase = await createSupabaseServerClient();
-  const { data: task } = await supabase
-    .from("tasks")
-    .select(
-      "id, workspace_id, initiative_id, title, status, description, created_at, preferred_model, initiatives!inner(preferred_provider, default_model)",
-    )
-    .eq("id", taskId)
-    .maybeSingle<TaskWithInitiative>();
-  if (!task) {
-    return new Response("Task não encontrada.", { status: 404 });
+  const access = await requireTaskMember(taskId);
+  if (!access.ok) {
+    if (access.reason === "not_signed_in") {
+      return new Response("Não autenticado.", { status: 401 });
+    }
+    if (access.reason === "user_sync_failed") {
+      return new Response(`Falha ao sincronizar usuário: ${access.message}`, { status: 500 });
+    }
+    return new Response("Acesso negado.", { status: 403 });
   }
-  const { provider, model } = resolveModel({
-    initiative: task.initiatives,
-    task: { preferred_model: task.preferred_model },
-  });
+  const { task } = access;
 
-  const bundleResult = await loadWorkspaceBundle({ workspaceId: task.workspace_id });
+  const supabase = await createSupabaseServerClient();
+
+  // Initiative fetch (for Model Preference resolution) parallelizes with the
+  // Workspace Bundle load — both are independent reads gated by the same
+  // membership we just verified.
+  const [initiativeResp, bundleResult] = await Promise.all([
+    supabase
+      .from("initiatives")
+      .select("preferred_provider, default_model")
+      .eq("id", task.initiative_id)
+      .maybeSingle(),
+    loadWorkspaceBundle({ workspaceId: task.workspace_id }),
+  ]);
+  if (!initiativeResp.data) {
+    return new Response("Initiative não encontrada.", { status: 500 });
+  }
   if (!bundleResult.ok) {
     if (bundleResult.reason === "not_signed_in") {
       return new Response("Não autenticado.", { status: 401 });
@@ -90,6 +85,10 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
     });
   }
   const { user, bundle } = bundleResult;
+  const { provider, model } = resolveModel({
+    initiative: initiativeResp.data,
+    task: { preferred_model: task.preferred_model },
+  });
 
   const { data: existingMessages } = await supabase
     .from("messages")
