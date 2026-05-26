@@ -96,14 +96,6 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
     .eq("task_id", taskId)
     .order("created_at", { ascending: true });
 
-  // Workspace-wide Initiative Files (ADR 0002). One join lets us tag each
-  // entry with its Initiative's name + status so the model can weight
-  // active vs archived in the Context Catalog.
-  const { data: initiativeFileRows } = await supabase
-    .from("initiative_files")
-    .select("id, name, mime_type, size_bytes, category, initiatives(name, status)")
-    .eq("workspace_id", task.workspace_id);
-
   // Persist user message BEFORE opening the stream — guarantees the user's
   // input is durable even if the stream errors immediately.
   const userBlocks: Anthropic.Messages.ContentBlockParam[] = [
@@ -192,20 +184,15 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
               description: task.description,
               createdAt: task.created_at,
             },
-            contextFiles: bundle.contextFiles.map((f) => ({
-              id: f.id,
-              name: f.name,
-              mimeType: f.mime_type,
-              sizeBytes: f.size_bytes,
-            })),
-            initiativeFiles: (initiativeFileRows ?? []).map((f) => ({
+            files: bundle.files.map((f) => ({
               id: f.id,
               name: f.name,
               mimeType: f.mime_type,
               sizeBytes: f.size_bytes,
               category: f.category,
-              initiativeName: f.initiatives?.name ?? "?",
-              initiativeStatus: f.initiatives?.status ?? "?",
+              initiative: f.initiative
+                ? { name: f.initiative.name, status: f.initiative.status }
+                : null,
             })),
           },
           initialMessages,

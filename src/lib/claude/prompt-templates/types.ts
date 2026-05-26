@@ -13,7 +13,7 @@
 
 export type TemplateCategory = "auditoria" | "migracao" | "analise" | "kickoff";
 
-export type ParameterType = "text" | "number" | "object_type" | "context_file_id";
+export type ParameterType = "text" | "number" | "object_type" | "file_id";
 
 export type ParameterDef = {
   name: string;

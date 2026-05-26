@@ -281,7 +281,7 @@ function ParameterField({
             </option>
           ))}
         </select>
-      ) : def.type === "context_file_id" ? (
+      ) : def.type === "file_id" ? (
         <select
           id={id}
           value={value}

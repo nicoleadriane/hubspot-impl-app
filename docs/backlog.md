@@ -28,6 +28,19 @@ Manter ordenado por área. Quando entrar em execução: mover pro plano de sessi
 
 **Esforço:** ~½ dia (query + UI).
 
+### Workspace page mostra arquivos de iniciativas inline
+
+**O que:** Hoje, depois da unificação Workspace Files (ADR 0005), o "Context Panel" do workspace page mostra só os arquivos com `initiative_id IS NULL` (Workspace-level). Os arquivos das iniciativas continuam aparecendo só na página da iniciativa. Duas variantes diferidas pra quando aparecer dor:
+
+- **(ii) Grouped inline.** Mostrar tudo agrupado na própria workspace page: seção "Workspace-level" no topo + seções por Initiative abaixo (collapsible, ordenadas por iniciativa mais recente). Mantém o overview em um lugar só, mas a página fica longa em workspaces com muitas iniciativas.
+- **(iii) Dedicated "all files" view.** Manter a workspace page enxuta (só Workspace-level) e adicionar uma rota `/workspace/[id]/files` que lista todos os arquivos do workspace com filtros por Initiative + category. Mais espaço pra filtros e busca; um clique extra pro caso comum.
+
+**Por que diferido:** Decidido em ADR 0005 D3 que a PR de unificação fica backend-only; mudança de UX dilui a deepening.
+
+**Trigger:** Quando você notar que precisa olhar "todos os arquivos do cliente" mais de 2× por semana sem saber qual iniciativa tem o que.
+
+**Esforço:** ~½ dia pra (ii) (renderiza `bundle.files` já carregando tudo), ~1 dia pra (iii) (página + filtros + busca).
+
 ### Drag & drop no upload de arquivos
 
 **O que:** O form de upload de Workspace Context Files e Initiative Files aceita só `<input type="file">`. Drag-and-drop seria mais ergônomico.

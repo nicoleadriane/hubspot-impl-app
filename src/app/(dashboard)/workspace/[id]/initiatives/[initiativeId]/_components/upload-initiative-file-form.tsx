@@ -8,8 +8,8 @@ import {
 } from "../actions";
 import {
   ACCEPTED_MIMES,
-  type InitiativeFileCategory,
-} from "@/lib/initiative-files/types";
+  type FileCategory,
+} from "@/lib/workspace-files/types";
 
 const INITIAL: UploadInitiativeFileState = { ok: false };
 
@@ -20,7 +20,7 @@ export function UploadInitiativeFileForm({
 }: {
   workspaceId: string;
   initiativeId: string;
-  category: InitiativeFileCategory;
+  category: FileCategory;
 }) {
   const [state, formAction, pending] = useActionState(uploadInitiativeFileAction, INITIAL);
   const formRef = useRef<HTMLFormElement>(null);

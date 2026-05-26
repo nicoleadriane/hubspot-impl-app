@@ -4,7 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 // Raw Anthropic SDK client. Most call sites go through the ChatProvider seam
 // (`./providers`); this export remains for the few tool paths that need
 // Anthropic-specific APIs the seam intentionally does not expose (e.g.,
-// Files API uploads in `tools/read-workspace-context-file.ts`). Those paths
+// Files API uploads in `tools/read-workspace-file.ts`). Those paths
 // are gated by capability checks; non-Anthropic providers won't reach them.
 //
 // The constructor does not throw if the key is missing; the first API call

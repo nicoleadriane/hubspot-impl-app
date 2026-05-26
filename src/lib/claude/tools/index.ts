@@ -1,4 +1,4 @@
-import * as readWorkspaceContextFile from "./read-workspace-context-file";
+import * as readWorkspaceFile from "./read-workspace-file";
 import * as searchHubspotObjects from "./search-hubspot-objects";
 import * as getHubspotObject from "./get-hubspot-object";
 import * as listHubspotProperties from "./list-hubspot-properties";
@@ -27,7 +27,7 @@ const SOURCES: Array<{
   definition: Tool["definition"];
   execute: Tool["execute"];
 }> = [
-  readWorkspaceContextFile,
+  readWorkspaceFile,
   searchHubspotObjects,
   getHubspotObject,
   listHubspotProperties,

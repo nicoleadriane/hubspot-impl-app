@@ -217,76 +217,6 @@ export type Database = {
           },
         ]
       }
-      initiative_files: {
-        Row: {
-          anthropic_file_id: string | null
-          anthropic_uploaded_at: string | null
-          category: string
-          description: string | null
-          id: string
-          initiative_id: string
-          mime_type: string
-          name: string
-          size_bytes: number
-          storage_path: string
-          uploaded_at: string
-          uploaded_by: string
-          workspace_id: string
-        }
-        Insert: {
-          anthropic_file_id?: string | null
-          anthropic_uploaded_at?: string | null
-          category: string
-          description?: string | null
-          id?: string
-          initiative_id: string
-          mime_type: string
-          name: string
-          size_bytes: number
-          storage_path: string
-          uploaded_at?: string
-          uploaded_by: string
-          workspace_id: string
-        }
-        Update: {
-          anthropic_file_id?: string | null
-          anthropic_uploaded_at?: string | null
-          category?: string
-          description?: string | null
-          id?: string
-          initiative_id?: string
-          mime_type?: string
-          name?: string
-          size_bytes?: number
-          storage_path?: string
-          uploaded_at?: string
-          uploaded_by?: string
-          workspace_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "initiative_files_initiative_id_fkey"
-            columns: ["initiative_id"]
-            isOneToOne: false
-            referencedRelation: "initiatives"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "initiative_files_uploaded_by_fkey"
-            columns: ["uploaded_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "initiative_files_workspace_id_fkey"
-            columns: ["workspace_id"]
-            isOneToOne: false
-            referencedRelation: "workspaces"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       initiatives: {
         Row: {
           created_at: string
@@ -518,11 +448,14 @@ export type Database = {
         }
         Relationships: []
       }
-      workspace_context_files: {
+      workspace_files: {
         Row: {
           anthropic_file_id: string | null
           anthropic_uploaded_at: string | null
+          category: string
+          description: string | null
           id: string
+          initiative_id: string | null
           mime_type: string
           name: string
           size_bytes: number
@@ -534,7 +467,10 @@ export type Database = {
         Insert: {
           anthropic_file_id?: string | null
           anthropic_uploaded_at?: string | null
+          category: string
+          description?: string | null
           id?: string
+          initiative_id?: string | null
           mime_type: string
           name: string
           size_bytes: number
@@ -546,7 +482,10 @@ export type Database = {
         Update: {
           anthropic_file_id?: string | null
           anthropic_uploaded_at?: string | null
+          category?: string
+          description?: string | null
           id?: string
+          initiative_id?: string | null
           mime_type?: string
           name?: string
           size_bytes?: number
@@ -557,14 +496,21 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "workspace_context_files_uploaded_by_fkey"
+            foreignKeyName: "workspace_files_initiative_id_fkey"
+            columns: ["initiative_id"]
+            isOneToOne: false
+            referencedRelation: "initiatives"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workspace_files_uploaded_by_fkey"
             columns: ["uploaded_by"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "workspace_context_files_workspace_id_fkey"
+            foreignKeyName: "workspace_files_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspaces"
