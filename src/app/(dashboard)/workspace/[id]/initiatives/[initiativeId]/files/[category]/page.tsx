@@ -3,9 +3,9 @@ import { Panel } from "@/components/ui/panel";
 import { requireInitiativeMember } from "@/lib/auth/require-initiative-member";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
-  isInitiativeFileCategory,
-  type InitiativeFileCategory,
-} from "@/lib/initiative-files/types";
+  isFileCategory,
+  type FileCategory,
+} from "@/lib/workspace-files/types";
 import { UploadInitiativeFileForm } from "../../_components/upload-initiative-file-form";
 import { DeleteInitiativeFileButton } from "../../_components/delete-initiative-file-button";
 
@@ -17,14 +17,14 @@ import { DeleteInitiativeFileButton } from "../../_components/delete-initiative-
 
 type Params = { id: string; initiativeId: string; category: string };
 
-const TITLE: Record<InitiativeFileCategory, string> = {
+const TITLE: Record<FileCategory, string> = {
   context: "Entradas (context)",
   discovery: "Investigação (discovery)",
   output: "Entregas (output)",
   "test-data": "Dados de teste (test-data)",
 };
 
-const HINT: Record<InitiativeFileCategory, string> = {
+const HINT: Record<FileCategory, string> = {
   context:
     "O que veio de fora — transcrições, regras de negócio, prints do cliente. Claude trata como fonte da verdade.",
   discovery:
@@ -42,7 +42,7 @@ export default async function InitiativeFilesCategoryPage({
 }) {
   const { id: workspaceId, initiativeId, category } = await params;
 
-  if (!isInitiativeFileCategory(category)) notFound();
+  if (!isFileCategory(category)) notFound();
 
   const access = await requireInitiativeMember(initiativeId);
   if (!access.ok) notFound();
@@ -50,7 +50,7 @@ export default async function InitiativeFilesCategoryPage({
 
   const supabase = await createSupabaseServerClient();
   const { data: files } = await supabase
-    .from("initiative_files")
+    .from("workspace_files")
     .select("id, name, mime_type, size_bytes, description, uploaded_at")
     .eq("initiative_id", initiativeId)
     .eq("category", category)

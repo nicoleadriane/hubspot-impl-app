@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireInitiativeMember } from "@/lib/auth/require-initiative-member";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { INITIATIVE_FILE_CATEGORIES } from "@/lib/initiative-files/types";
+import { FILE_CATEGORIES } from "@/lib/workspace-files/types";
 import { InitiativeSidebar } from "./_components/initiative-sidebar";
 
 // =============================================================================
@@ -39,13 +39,13 @@ export default async function InitiativeLayout({
       .select("id", { count: "exact", head: true })
       .eq("initiative_id", initiativeId),
     supabase
-      .from("initiative_files")
+      .from("workspace_files")
       .select("category")
       .eq("initiative_id", initiativeId),
   ]);
 
   const byCategory: Record<string, number> = Object.fromEntries(
-    INITIATIVE_FILE_CATEGORIES.map((c) => [c, 0]),
+    FILE_CATEGORIES.map((c) => [c, 0]),
   );
   for (const row of filesResult.data ?? []) {
     byCategory[row.category] = (byCategory[row.category] ?? 0) + 1;

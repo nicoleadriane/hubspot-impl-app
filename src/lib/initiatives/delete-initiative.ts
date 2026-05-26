@@ -3,9 +3,10 @@ import type { InitiativeResult } from "./types";
 
 // Deletes an Initiative. Cascades through:
 //   - tasks (FK ON DELETE CASCADE → messages, audit_log, etc.)
-//   - initiative_files (FK ON DELETE CASCADE → storage blobs are NOT deleted;
-//     callers that want clean storage should delete files first via the
-//     initiative-files module, or run scripts/cleanup-orphan-storage.ts)
+//   - workspace_files where initiative_id matches (FK ON DELETE CASCADE →
+//     storage blobs are NOT deleted; callers that want clean storage should
+//     delete files first via the workspace-files module, or run
+//     scripts/cleanup-orphan-storage.ts)
 // RLS gates the operation: only Workspace Members can delete.
 export async function deleteInitiative(input: {
   initiativeId: string;

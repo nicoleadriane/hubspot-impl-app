@@ -1,6 +1,8 @@
 import { requireWorkspaceMember } from "@/lib/auth/require-workspace-member";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { listFiles } from "@/lib/workspace-files/list-files";
+import type { WorkspaceFileWithInitiative } from "@/lib/workspace-files/types";
 import type { Database } from "@/lib/supabase/types";
 import type { AuthUser } from "@/lib/auth/require-user";
 
@@ -20,17 +22,16 @@ import type { AuthUser } from "@/lib/auth/require-user";
 // hubspot is collapsed to "Active Connection or null": revoked and missing
 // are both null, intentionally. UI state callers (workspace home) still
 // reach for getHubspotConnectionStatus when they need the rich enum.
+//
+// files carries every Workspace File in the Workspace (Workspace-level +
+// every Initiative-level File) with the Initiative join — per ADR 0005, the
+// Catalog assembly in the chat route uses this single source instead of two
+// queries. Workspace-page renderers filter `f.initiative === null` when they
+// only want Workspace-level Files.
 // =============================================================================
 
 export type Workspace = Database["public"]["Tables"]["workspaces"]["Row"];
 export type Client = Database["public"]["Tables"]["clients"]["Row"];
-export type WorkspaceContextFileRow = {
-  id: string;
-  name: string;
-  mime_type: string;
-  size_bytes: number;
-  uploaded_at: string;
-};
 
 export type ActiveHubspotConnection = {
   hub_id: string;
@@ -41,7 +42,7 @@ export type WorkspaceBundle = {
   workspace: Workspace;
   client: Client | null;
   hubspot: ActiveHubspotConnection | null;
-  contextFiles: WorkspaceContextFileRow[];
+  files: WorkspaceFileWithInitiative[];
 };
 
 export type LoadWorkspaceBundleResult =
@@ -78,11 +79,7 @@ export async function loadWorkspaceBundle({
       .select("hub_id, hub_domain, revoked_at")
       .eq("workspace_id", workspaceId)
       .maybeSingle(),
-    supabase
-      .from("workspace_context_files")
-      .select("id, name, mime_type, size_bytes, uploaded_at")
-      .eq("workspace_id", workspaceId)
-      .order("uploaded_at", { ascending: false }),
+    listFiles({ workspaceId }),
   ]);
 
   if (clientResult.error) {
@@ -91,8 +88,8 @@ export async function loadWorkspaceBundle({
   if (hubspotResult.error) {
     console.error("[workspace-bundle] hubspot load:", hubspotResult.error.message);
   }
-  if (filesResult.error) {
-    console.error("[workspace-bundle] files load:", filesResult.error.message);
+  if (!filesResult.ok) {
+    console.error("[workspace-bundle] files load:", filesResult.error);
   }
 
   const hubspotRaw = hubspotResult.data;
@@ -108,7 +105,7 @@ export async function loadWorkspaceBundle({
       workspace: access.workspace,
       client: clientResult.data ?? null,
       hubspot,
-      contextFiles: filesResult.data ?? [],
+      files: filesResult.ok ? filesResult.data : [],
     },
   };
 }

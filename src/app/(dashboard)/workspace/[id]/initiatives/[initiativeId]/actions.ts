@@ -15,12 +15,12 @@ import {
   isProviderId,
   isModelValidForProvider,
 } from "@/lib/claude/providers";
-import { uploadInitiativeFile } from "@/lib/initiative-files/upload-initiative-file";
-import { deleteInitiativeFile } from "@/lib/initiative-files/delete-initiative-file";
+import { uploadFile } from "@/lib/workspace-files/upload-file";
+import { deleteFile } from "@/lib/workspace-files/delete-file";
 import {
-  isInitiativeFileCategory,
-  type InitiativeFileError,
-} from "@/lib/initiative-files/types";
+  isFileCategory,
+  type FileError,
+} from "@/lib/workspace-files/types";
 
 // =============================================================================
 // Server actions scoped to a single Initiative — create, update (name/status),
@@ -203,7 +203,7 @@ export async function uploadInitiativeFileAction(
   ) {
     return { ok: false, error: "Parâmetros faltando." };
   }
-  if (!isInitiativeFileCategory(category)) {
+  if (!isFileCategory(category)) {
     return { ok: false, error: `Categoria inválida: ${category}` };
   }
 
@@ -222,7 +222,8 @@ export async function uploadInitiativeFileAction(
   const settled = await Promise.all(
     files.map(async (file) => {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const result = await uploadInitiativeFile({
+      const result = await uploadFile({
+        workspaceId,
         initiativeId,
         category,
         name: file.name,
@@ -237,7 +238,7 @@ export async function uploadInitiativeFileAction(
 
   revalidatePath(`/workspace/${workspaceId}/initiatives/${initiativeId}`);
 
-  const failures = settled.filter((s): s is { name: string; ok: false; error: InitiativeFileError } => !s.ok);
+  const failures = settled.filter((s): s is { name: string; ok: false; error: FileError } => !s.ok);
   if (failures.length === 0) return { ok: true };
 
   const successful = settled.length - failures.length;
@@ -273,7 +274,7 @@ export async function deleteInitiativeFileAction(
     return { ok: false, error: "Sem permissão para esta iniciativa." };
   }
 
-  const result = await deleteInitiativeFile({ fileId });
+  const result = await deleteFile({ fileId });
   if (!result.ok) {
     return { ok: false, error: friendlyInitiativeFileError(result.error) };
   }
@@ -301,7 +302,7 @@ function friendlyInitiativeError(e: InitiativeError): string {
   }
 }
 
-function friendlyInitiativeFileError(e: InitiativeFileError): string {
+function friendlyInitiativeFileError(e: FileError): string {
   switch (e.kind) {
     case "not_signed_in":
       return "Faça login.";

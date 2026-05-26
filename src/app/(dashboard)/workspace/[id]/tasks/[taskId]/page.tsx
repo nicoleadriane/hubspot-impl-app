@@ -5,7 +5,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadWorkspaceBundle } from "@/lib/workspace/load-workspace-bundle";
 import { getToolUses } from "@/lib/claude/message-blocks";
 import { pairApprovalsWithMessages } from "@/lib/claude/write-approval-gate";
-import { INITIATIVE_FILE_CATEGORIES } from "@/lib/initiative-files/types";
+import { FILE_CATEGORIES } from "@/lib/workspace-files/types";
 import { InitiativeSidebar } from "../../initiatives/[initiativeId]/_components/initiative-sidebar";
 import { ChatClient } from "./chat-client";
 import { IncompleteTurnBanner } from "./incomplete-turn-banner";
@@ -58,7 +58,7 @@ export default async function TaskPage({
       .select("id", { count: "exact", head: true })
       .eq("initiative_id", task.initiative_id),
     supabase
-      .from("initiative_files")
+      .from("workspace_files")
       .select("category")
       .eq("initiative_id", task.initiative_id),
     supabase
@@ -71,7 +71,7 @@ export default async function TaskPage({
   if (!initiativeResult.data) notFound();
   const initiative = initiativeResult.data;
   const byCategory: Record<string, number> = Object.fromEntries(
-    INITIATIVE_FILE_CATEGORIES.map((c) => [c, 0]),
+    FILE_CATEGORIES.map((c) => [c, 0]),
   );
   for (const row of filesByCategoryResult.data ?? []) {
     byCategory[row.category] = (byCategory[row.category] ?? 0) + 1;
@@ -145,7 +145,7 @@ export default async function TaskPage({
           taskId={task.id}
           messages={messages}
           approvalsByToolUseId={approvalsByToolUseId}
-          contextFiles={bundle.contextFiles}
+          contextFiles={bundle.files.filter((f) => f.initiative === null)}
         />
       </div>
     </div>

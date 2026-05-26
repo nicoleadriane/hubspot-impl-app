@@ -1,5 +1,7 @@
 import { requireInitiativeMember } from "@/lib/auth/require-initiative-member";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { listFiles } from "@/lib/workspace-files/list-files";
+import type { WorkspaceFileWithInitiative } from "@/lib/workspace-files/types";
 import type { Database } from "@/lib/supabase/types";
 import type { AuthUser } from "@/lib/auth/require-user";
 
@@ -10,22 +12,12 @@ import type { AuthUser } from "@/lib/auth/require-user";
 //   - Files / tasks default to empty arrays; not errors.
 //   - Internal SELECT errors log to console but do not fail the bundle.
 //
-// The Initiative Bundle does NOT include Workspace Context Files or files
-// from other Initiatives — for that, callers compose Workspace Bundle +
-// Initiative Bundle (or, in PR 15, build the Workspace-wide Catalog directly).
+// The Initiative Bundle does NOT include Workspace-level Files or files from
+// other Initiatives — only the Files of this specific Initiative. Callers
+// that need the Workspace-wide Catalog use loadWorkspaceBundle.files instead.
 // =============================================================================
 
 export type Initiative = Database["public"]["Tables"]["initiatives"]["Row"];
-
-export type InitiativeFileRow = {
-  id: string;
-  name: string;
-  category: string;
-  mime_type: string;
-  size_bytes: number;
-  description: string | null;
-  uploaded_at: string;
-};
 
 export type TaskRow = {
   id: string;
@@ -37,7 +29,7 @@ export type TaskRow = {
 
 export type InitiativeBundle = {
   initiative: Initiative;
-  files: InitiativeFileRow[];
+  files: WorkspaceFileWithInitiative[];
   tasks: TaskRow[];
 };
 
@@ -67,11 +59,10 @@ export async function loadInitiativeBundle({
   const supabase = await createSupabaseServerClient();
 
   const [filesResult, tasksResult] = await Promise.all([
-    supabase
-      .from("initiative_files")
-      .select("id, name, category, mime_type, size_bytes, description, uploaded_at")
-      .eq("initiative_id", initiativeId)
-      .order("uploaded_at", { ascending: false }),
+    listFiles({
+      workspaceId: access.initiative.workspace_id,
+      filter: { kind: "initiative", initiativeId },
+    }),
     supabase
       .from("tasks")
       .select("id, title, status, created_at, created_by")
@@ -79,8 +70,8 @@ export async function loadInitiativeBundle({
       .order("created_at", { ascending: true }),
   ]);
 
-  if (filesResult.error) {
-    console.error("[initiative-bundle] files load:", filesResult.error.message);
+  if (!filesResult.ok) {
+    console.error("[initiative-bundle] files load:", filesResult.error);
   }
   if (tasksResult.error) {
     console.error("[initiative-bundle] tasks load:", tasksResult.error.message);
@@ -91,7 +82,7 @@ export async function loadInitiativeBundle({
     user: access.user,
     bundle: {
       initiative: access.initiative,
-      files: filesResult.data ?? [],
+      files: filesResult.ok ? filesResult.data : [],
       tasks: tasksResult.data ?? [],
     },
   };

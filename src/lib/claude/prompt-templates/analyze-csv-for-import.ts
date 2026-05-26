@@ -8,11 +8,11 @@ export const analyzeCsvForImport: PromptTemplate = {
   category: "migracao",
   parameters: [
     {
-      name: "context_file_id",
+      name: "file_id",
       label: "Arquivo (CSV/XLSX)",
-      type: "context_file_id",
+      type: "file_id",
       required: true,
-      helperText: "Selecione o arquivo de contexto a analisar.",
+      helperText: "Selecione o arquivo do workspace a analisar.",
     },
     {
       name: "object_type",
@@ -24,7 +24,7 @@ export const analyzeCsvForImport: PromptTemplate = {
   ],
   body: `Vou importar dados de um arquivo para o HubSpot. Antes de qualquer write:
 
-1. Leia o arquivo \`{{context_file_id}}\` com \`read_workspace_context_file\`.
+1. Leia o arquivo \`{{file_id}}\` com \`read_workspace_file\`.
 2. Liste as propriedades atuais de **{{object_type}}** com \`list_hubspot_properties\`.
 3. Proponha um mapeamento **coluna do arquivo → propriedade HubSpot**, com confiança (alta/média/baixa) para cada linha.
 4. Identifique:

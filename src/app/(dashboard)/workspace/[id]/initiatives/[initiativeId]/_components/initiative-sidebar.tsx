@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { INITIATIVE_FILE_CATEGORIES } from "@/lib/initiative-files/types";
+import { FILE_CATEGORIES } from "@/lib/workspace-files/types";
 import { InitiativeStatusBadge } from "../../../_components/initiative-status-badge";
 
 // =============================================================================
@@ -42,7 +42,7 @@ export function InitiativeSidebar({
   const items = [
     { href: base, label: "Visão geral", count: null as number | null },
     { href: `${base}/tasks`, label: "Tasks", count: counts.tasks },
-    ...INITIATIVE_FILE_CATEGORIES.map((c) => ({
+    ...FILE_CATEGORIES.map((c) => ({
       href: `${base}/files/${c}`,
       label: CATEGORY_LABEL[c],
       count: counts.byCategory[c] ?? 0,

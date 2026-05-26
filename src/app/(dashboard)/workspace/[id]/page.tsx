@@ -101,7 +101,9 @@ export default async function WorkspacePage({
     }
   }
 
-  const contextFiles = bundle.contextFiles;
+  // Workspace page Context Panel shows only Workspace-level Files (per ADR
+  // 0005 D3 option (i)). Initiative-level Files render on the Initiative page.
+  const contextFiles = bundle.files.filter((f) => f.initiative === null);
   const initiativeCount = initiatives.length;
 
   return (

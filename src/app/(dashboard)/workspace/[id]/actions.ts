@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { requireWorkspaceMember } from "@/lib/auth/require-workspace-member";
-import { uploadContextFile } from "@/lib/workspace-context/upload-context-file";
-import { deleteContextFile } from "@/lib/workspace-context/delete-context-file";
-import type { ContextError } from "@/lib/workspace-context/types";
+import { uploadFile } from "@/lib/workspace-files/upload-file";
+import { deleteFile } from "@/lib/workspace-files/delete-file";
+import { isFileCategory, type FileCategory, type FileError } from "@/lib/workspace-files/types";
 import { inviteMemberToWorkspace } from "@/lib/workspace-members/invite-member";
 import { removeWorkspaceMember } from "@/lib/workspace-members/remove-member";
 import { revokeWorkspaceInvitation } from "@/lib/workspace-members/revoke-invitation";
@@ -21,6 +21,13 @@ export async function uploadContextAction(
     return { ok: false, error: "Workspace inválido" };
   }
 
+  // Category defaults to 'context' for Workspace-level uploads (matches the
+  // legacy semantics of Workspace Context Files per ADR 0005). Form may
+  // override to another of the four categories.
+  const rawCategory = formData.get("category");
+  const category: FileCategory =
+    typeof rawCategory === "string" && isFileCategory(rawCategory) ? rawCategory : "context";
+
   const files = formData
     .getAll("file")
     .filter((f): f is File => f instanceof File && f.size > 0);
@@ -36,8 +43,9 @@ export async function uploadContextAction(
   const settled = await Promise.all(
     files.map(async (file) => {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const result = await uploadContextFile({
+      const result = await uploadFile({
         workspaceId,
+        category,
         name: file.name,
         mimeType: file.type,
         bytes,
@@ -82,7 +90,7 @@ export async function deleteContextAction(
     return { ok: false, error: "Sem permissão para este workspace" };
   }
 
-  const result = await deleteContextFile({ contextFileId });
+  const result = await deleteFile({ fileId: contextFileId });
   if (!result.ok) {
     return { ok: false, error: friendlyError(result.error) };
   }
@@ -187,7 +195,7 @@ function friendlyMemberError(e: MemberError): string {
   }
 }
 
-function friendlyError(error: ContextError): string {
+function friendlyError(error: FileError): string {
   switch (error.kind) {
     case "unsupported_mime":
       return `Tipo de arquivo não suportado: ${error.received}`;
@@ -195,6 +203,8 @@ function friendlyError(error: ContextError): string {
       const mb = (bytes: number) => Math.round((bytes / 1024 / 1024) * 10) / 10;
       return `Arquivo muito grande (${mb(error.sizeBytes)} MB · limite ${mb(error.maxBytes)} MB)`;
     }
+    case "invalid_category":
+      return `Categoria inválida: ${error.received}`;
     case "storage_error":
       return `Erro de storage: ${error.message}`;
     case "metadata_error":

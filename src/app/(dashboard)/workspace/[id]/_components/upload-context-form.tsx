@@ -3,7 +3,17 @@
 import { useActionState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { uploadContextAction, type UploadContextState } from "../actions";
-import { ACCEPTED_MIMES } from "@/lib/workspace-context/types";
+import { ACCEPTED_MIMES } from "@/lib/workspace-files/types";
+
+// Categoria do arquivo no nível do workspace. Per ADR 0005, workspace-level
+// uploads passam a aceitar as mesmas 4 categorias semânticas das iniciativas.
+// Default "context" mantém UX legada (sem clique extra pro caso comum).
+const CATEGORY_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: "context", label: "Entradas (context)" },
+  { value: "discovery", label: "Investigação (discovery)" },
+  { value: "output", label: "Entregas (output)" },
+  { value: "test-data", label: "Dados de teste (test-data)" },
+];
 
 const initial: UploadContextState = { ok: false };
 
@@ -18,6 +28,19 @@ export function UploadContextForm({ workspaceId }: { workspaceId: string }) {
   return (
     <form ref={formRef} action={formAction} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="workspaceId" value={workspaceId} />
+      <select
+        name="category"
+        defaultValue="context"
+        disabled={pending}
+        className="text-[11px] border border-border-darker bg-surface px-1 py-[3px]"
+        aria-label="Categoria"
+      >
+        {CATEGORY_OPTIONS.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
       <input
         type="file"
         name="file"

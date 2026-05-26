@@ -1,6 +1,7 @@
 # ADR 0002 — Context Catalog scope = Workspace-wide
 
-**Status:** Accepted — 2026-05-19
+**Status:** Superseded by [ADR 0005](0005-unify-workspace-files.md) on 2026-05-25 — on the *file-shape question only*. The scope decision below (Catalog is Workspace-wide, with `initiative_status` exposed for recency weighting) is preserved verbatim by ADR 0005. Only the "Workspace Context File vs Initiative File" framing is rewritten. Body kept for historical reasoning and the token-cost analysis.
+**Originally accepted:** 2026-05-19
 **Context:** Grilling session for the Initiative-level introduction (paired with ADR 0001).
 
 ## Context
