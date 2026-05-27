@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireWorkspaceMember } from "@/lib/auth/require-workspace-member";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadWorkspaceBundle } from "@/lib/workspace/load-workspace-bundle";
 import {
@@ -27,15 +28,27 @@ export async function updateTaskStatusAction(input: {
   const access = await requireWorkspaceMember(input.workspaceId);
   if (!access.ok) return { ok: false, error: "Sem permissão para este workspace." };
 
-  const supabase = await createSupabaseServerClient();
-  const { error } = await supabase
+  const admin = createSupabaseAdminClient();
+  const { data: task, error: taskErr } = await admin
+    .from("tasks")
+    .select("id, workspace_id, initiative_id")
+    .eq("id", input.taskId)
+    .maybeSingle();
+
+  if (taskErr) return { ok: false, error: taskErr.message };
+  if (!task || task.workspace_id !== input.workspaceId) {
+    return { ok: false, error: "Task não encontrada." };
+  }
+
+  const { error } = await admin
     .from("tasks")
     .update({ status: input.status })
-    .eq("id", input.taskId);
+    .eq("id", task.id);
 
   if (error) return { ok: false, error: error.message };
 
   revalidatePath(`/workspace/${input.workspaceId}/tasks/${input.taskId}`);
+  revalidatePath(`/workspace/${input.workspaceId}/initiatives/${task.initiative_id}/tasks`);
   return { ok: true };
 }
 
