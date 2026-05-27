@@ -10,7 +10,7 @@ import {
   renderTemplate,
   type AutoVars,
 } from "@/lib/claude/prompt-templates";
-import { isModelValidForProvider, isProviderId } from "@/lib/claude/providers";
+import { validateTaskModel } from "@/lib/claude/providers";
 
 export type UpdateTaskResult = { ok: boolean; error?: string };
 
@@ -110,16 +110,11 @@ export async function updateTaskModelAction(input: {
         initiatives: { preferred_provider: string };
       }>();
     if (!task) return { ok: false, error: "Task não encontrada." };
-    const providerId = task.initiatives.preferred_provider;
-    if (!isProviderId(providerId)) {
-      return { ok: false, error: `Provider inválido na iniciativa: ${providerId}` };
-    }
-    if (!isModelValidForProvider(providerId, input.model)) {
-      return {
-        ok: false,
-        error: `Modelo ${input.model} não pertence ao provider ${providerId} da iniciativa.`,
-      };
-    }
+    const validation = validateTaskModel({
+      model: input.model,
+      lockedProvider: task.initiatives.preferred_provider,
+    });
+    if (!validation.ok) return { ok: false, error: validation.error };
   }
 
   const { error } = await supabase
