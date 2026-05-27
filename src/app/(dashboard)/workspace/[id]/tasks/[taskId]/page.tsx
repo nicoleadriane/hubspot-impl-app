@@ -41,7 +41,7 @@ export default async function TaskPage({
 
   // Sidebar feed: the parent Initiative + per-section counts. Three reads in
   // parallel so the chat page renders as fast as the Initiative pages.
-  const [initiativeResult, tasksCountResult, filesByCategoryResult, messagesResult] = await Promise.all([
+  const [initiativeResult, tasksResult, filesResult, messagesResult] = await Promise.all([
     supabase
       .from("initiatives")
       .select("id, name, status, preferred_provider, default_model")
@@ -49,11 +49,12 @@ export default async function TaskPage({
       .maybeSingle(),
     supabase
       .from("tasks")
-      .select("id", { count: "exact", head: true })
-      .eq("initiative_id", task.initiative_id),
+      .select("id, title, status, created_at")
+      .eq("initiative_id", task.initiative_id)
+      .order("created_at", { ascending: false }),
     supabase
       .from("workspace_files")
-      .select("category")
+      .select("id, name, category, mime_type, size_bytes, uploaded_at")
       .eq("initiative_id", task.initiative_id),
     supabase
       .from("messages")
@@ -67,7 +68,7 @@ export default async function TaskPage({
   const byCategory: Record<string, number> = Object.fromEntries(
     FILE_CATEGORIES.map((c) => [c, 0]),
   );
-  for (const row of filesByCategoryResult.data ?? []) {
+  for (const row of filesResult.data ?? []) {
     byCategory[row.category] = (byCategory[row.category] ?? 0) + 1;
   }
   const messagesData = messagesResult.data ?? [];
@@ -106,13 +107,15 @@ export default async function TaskPage({
   const incompleteTurn = isLastTurnIncomplete(messages);
 
   return (
-    <div className="grid grid-cols-[240px_1fr] gap-4 w-full">
+    <div className="grid grid-cols-[260px_1fr] gap-4 w-full">
       <InitiativeSidebar
         workspaceId={task.workspace_id}
         initiativeId={initiative.id}
         initiativeName={initiative.name}
         status={initiative.status}
-        counts={{ tasks: tasksCountResult.count ?? 0, byCategory }}
+        counts={{ tasks: tasksResult.data?.length ?? 0, byCategory }}
+        tasks={tasksResult.data ?? []}
+        files={filesResult.data ?? []}
       />
 
       <div className="space-y-3 min-w-0 max-w-4xl">

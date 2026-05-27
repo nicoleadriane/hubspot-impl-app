@@ -48,6 +48,7 @@ export async function updateTaskStatusAction(input: {
   if (error) return { ok: false, error: error.message };
 
   revalidatePath(`/workspace/${input.workspaceId}/tasks/${input.taskId}`);
+  revalidatePath(`/workspace/${input.workspaceId}/initiatives/${task.initiative_id}`);
   revalidatePath(`/workspace/${input.workspaceId}/initiatives/${task.initiative_id}/tasks`);
   return { ok: true };
 }

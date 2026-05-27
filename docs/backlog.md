@@ -132,6 +132,16 @@ Manter ordenado por área. Quando entrar em execução: mover pro plano de sessi
 
 **Esforço:** ~2 dias (upload + Anthropic Vision integration + UI).
 
+### Chat cria arquivos no Workspace
+
+**O que:** Permitir que Claude crie artifacts diretamente nas pastas da iniciativa (`discovery`, `output`, `test-data`, etc.) a partir do chat — por exemplo um `.md` de resumo, um CSV de QA, ou futuramente um `.docx` de entrega ao cliente.
+
+**Por que diferido:** Precisa de uma write tool nova com aprovação, validação de MIME/categoria, criação no `workspace_files` + Storage, e UX para abrir o arquivo recém-criado no workbench. O chat hoje só lê arquivos existentes e orienta criação manual.
+
+**Trigger:** Quando a operadora pedir para transformar uma resposta do chat em artifact reaproveitável dentro da iniciativa.
+
+**Esforço:** ~1-2 dias (tool `create_workspace_file` com dry-run/approval + persistência em `workspace_files` + refresh/abrir no workbench).
+
 ### Mais tools HubSpot
 
 **O que:** Beyond CRUD + properties + workflows + lists, há outras APIs úteis:
