@@ -8,6 +8,7 @@ import {
   getToolUses,
   getWebSearchResults,
 } from "@/lib/claude/message-blocks";
+import { normalizeGfmTables } from "@/lib/markdown/normalize-gfm-tables";
 import { ToolCard, type ToolCardState } from "./tool-card";
 
 // =============================================================================
@@ -112,7 +113,7 @@ export function MessageBubble({
           {textBlocks.map((block, i) => (
             <div key={i} className="prose-chat text-[13px] leading-snug">
               <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
-                {block.text}
+                {normalizeGfmTables(block.text)}
               </ReactMarkdown>
             </div>
           ))}
