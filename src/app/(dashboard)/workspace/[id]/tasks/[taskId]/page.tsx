@@ -10,16 +10,10 @@ import { InitiativeSidebar } from "../../initiatives/[initiativeId]/_components/
 import { ChatClient } from "./chat-client";
 import { IncompleteTurnBanner } from "./incomplete-turn-banner";
 import { TaskModelSelector } from "./_components/task-model-selector";
+import { TaskStatusSelector } from "./_components/task-status-selector";
 import type { MessageRow } from "./message-bubble";
 
 type Params = { id: string; taskId: string };
-
-const STATUS_LABEL: Record<string, string> = {
-  open: "Aberta",
-  in_progress: "Em andamento",
-  done: "Concluída",
-  archived: "Arquivada",
-};
 
 export default async function TaskPage({
   params,
@@ -113,9 +107,12 @@ export default async function TaskPage({
               >
                 ← {initiative.name}
               </Link>
-              <span className="text-text-disabled ml-2">
-                · {STATUS_LABEL[task.status] ?? task.status}
-              </span>
+              <span className="text-text-disabled mx-2">·</span>
+              <TaskStatusSelector
+                workspaceId={task.workspace_id}
+                taskId={task.id}
+                currentStatus={task.status}
+              />
             </div>
             <div className="flex items-center gap-3 text-text-disabled">
               <TaskModelSelector
