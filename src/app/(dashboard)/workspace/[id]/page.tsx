@@ -26,6 +26,13 @@ import { MembersPanel } from "./_components/members-panel";
 
 type Params = { id: string };
 
+const CATEGORY_LABEL: Record<string, string> = {
+  context: "context",
+  discovery: "discovery",
+  output: "output",
+  "test-data": "test-data",
+};
+
 export default async function WorkspacePage({
   params,
 }: {
@@ -104,6 +111,13 @@ export default async function WorkspacePage({
   // Workspace page Context Panel shows only Workspace-level Files (per ADR
   // 0005 D3 option (i)). Initiative-level Files render on the Initiative page.
   const contextFiles = bundle.files.filter((f) => f.initiative === null);
+  const recentInitiativeFiles = bundle.files
+    .filter((f) => f.initiative !== null)
+    .sort(
+      (a, b) =>
+        new Date(b.uploaded_at).getTime() - new Date(a.uploaded_at).getTime(),
+    )
+    .slice(0, 10);
   const initiativeCount = initiatives.length;
 
   return (
@@ -175,6 +189,64 @@ export default async function WorkspacePage({
                   </Td>
                   <Td className="text-text-disabled">
                     {new Date(i.updated_at).toLocaleDateString("pt-BR")}
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Panel>
+
+      <Panel title="Arquivos recentes das iniciativas">
+        <p className="text-text-disabled text-[11px] mb-3">
+          Últimos arquivos adicionados em iniciativas. Cada link abre o arquivo
+          direto no workbench da iniciativa.
+        </p>
+
+        {recentInitiativeFiles.length === 0 ? (
+          <p className="text-text-disabled text-[12px]">
+            Nenhum arquivo de iniciativa ainda.
+          </p>
+        ) : (
+          <table className="w-full border border-border-darker">
+            <thead className="bg-surface">
+              <tr>
+                <Th>Arquivo</Th>
+                <Th>Iniciativa</Th>
+                <Th className="w-28">Pasta</Th>
+                <Th className="w-24">Tamanho</Th>
+                <Th className="w-36">Enviado</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {recentInitiativeFiles.map((f) => (
+                <tr key={f.id} className="border-t border-border-dark">
+                  <Td>
+                    <Link
+                      href={`/workspace/${workspace.id}/initiatives/${f.initiative?.id}?file=${f.id}`}
+                      className="text-accent underline"
+                    >
+                      {f.name}
+                    </Link>
+                  </Td>
+                  <Td>
+                    {f.initiative ? (
+                      <Link
+                        href={`/workspace/${workspace.id}/initiatives/${f.initiative.id}`}
+                        className="text-accent underline"
+                      >
+                        {f.initiative.name}
+                      </Link>
+                    ) : (
+                      <span className="text-text-disabled">—</span>
+                    )}
+                  </Td>
+                  <Td className="font-mono text-[11px]">
+                    {CATEGORY_LABEL[f.category] ?? f.category}
+                  </Td>
+                  <Td>{formatBytes(f.size_bytes)}</Td>
+                  <Td className="text-text-disabled">
+                    {new Date(f.uploaded_at).toLocaleDateString("pt-BR")}
                   </Td>
                 </tr>
               ))}
@@ -268,4 +340,3 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
-
