@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { FileDropInput } from "@/components/ui/file-drop-input";
 import {
   uploadInitiativeFileAction,
   type UploadInitiativeFileState,
@@ -30,21 +31,20 @@ export function UploadInitiativeFileForm({
   }, [state]);
 
   return (
-    <form ref={formRef} action={formAction} className="flex flex-wrap items-center gap-2">
+    <form ref={formRef} action={formAction} className="flex flex-wrap items-start gap-2">
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <input type="hidden" name="initiativeId" value={initiativeId} />
       <input type="hidden" name="category" value={category} />
-      <input
-        type="file"
+      <FileDropInput
         name="file"
         accept={ACCEPTED_MIMES.join(",")}
         multiple
         required
         disabled={pending}
-        className="flex-1 min-w-[200px] text-[11px]"
+        className="flex-1 min-w-[260px]"
       />
       <Button type="submit" disabled={pending}>
-        {pending ? "Enviando…" : "+ Adicionar"}
+        {pending ? "Enviando..." : "Enviar selecionados"}
       </Button>
       {state.error && (
         <span className="text-warning text-[11px] basis-full">{state.error}</span>

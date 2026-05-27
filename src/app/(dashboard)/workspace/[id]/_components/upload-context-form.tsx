@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { FileDropInput } from "@/components/ui/file-drop-input";
 import { uploadContextAction, type UploadContextState } from "../actions";
 import { ACCEPTED_MIMES } from "@/lib/workspace-files/types";
 
@@ -26,7 +27,7 @@ export function UploadContextForm({ workspaceId }: { workspaceId: string }) {
   }, [state]);
 
   return (
-    <form ref={formRef} action={formAction} className="flex flex-wrap items-center gap-2">
+    <form ref={formRef} action={formAction} className="flex flex-wrap items-start gap-2">
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <select
         name="category"
@@ -41,17 +42,16 @@ export function UploadContextForm({ workspaceId }: { workspaceId: string }) {
           </option>
         ))}
       </select>
-      <input
-        type="file"
+      <FileDropInput
         name="file"
         accept={ACCEPTED_MIMES.join(",")}
         multiple
         required
         disabled={pending}
-        className="flex-1 min-w-[200px]"
+        className="flex-1 min-w-[260px]"
       />
       <Button type="submit" disabled={pending}>
-        {pending ? "Enviando…" : "+ Adicionar arquivo(s)"}
+        {pending ? "Enviando..." : "Enviar selecionados"}
       </Button>
       {state.error && (
         <span className="text-warning text-[11px] basis-full">{state.error}</span>
