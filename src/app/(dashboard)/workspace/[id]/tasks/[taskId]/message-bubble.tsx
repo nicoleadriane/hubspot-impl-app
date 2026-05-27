@@ -9,6 +9,7 @@ import {
   getWebSearchResults,
 } from "@/lib/claude/message-blocks";
 import { normalizeGfmTables } from "@/lib/markdown/normalize-gfm-tables";
+import { formatCost } from "@/lib/format/cost";
 import { ToolCard, type ToolCardState } from "./tool-card";
 
 // =============================================================================
@@ -31,6 +32,7 @@ export type MessageRow = {
   content: unknown;
   synthetic: boolean;
   created_at: string;
+  costMicroUsd?: number;
 };
 
 export type ToolResultLookup = Map<
@@ -163,6 +165,9 @@ export function MessageBubble({
 
       <div className="text-[10px] text-text-disabled mt-0.5 px-1">
         {isUser ? "você" : "Claude"} · {formatTime(message.created_at)}
+        {!isUser && message.costMicroUsd && message.costMicroUsd > 0
+          ? ` · ${formatCost(message.costMicroUsd)}`
+          : ""}
       </div>
     </div>
   );
