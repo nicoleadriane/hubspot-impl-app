@@ -70,14 +70,32 @@ export default async function TaskPage({
   for (const row of filesByCategoryResult.data ?? []) {
     byCategory[row.category] = (byCategory[row.category] ?? 0) + 1;
   }
-  const messagesData = messagesResult.data;
+  const messagesData = messagesResult.data ?? [];
+  const assistantMessageIds = messagesData
+    .filter((m) => m.role === "assistant")
+    .map((m) => m.id);
+  const usageResult =
+    assistantMessageIds.length > 0
+      ? await supabase
+          .from("claude_usage_metrics")
+          .select("message_id, cost_micro_usd")
+          .in("message_id", assistantMessageIds)
+      : { data: [] };
 
-  const messages: MessageRow[] = (messagesData ?? []).map((m) => ({
+  const costByMessageId = new Map<string, number>();
+  for (const row of usageResult.data ?? []) {
+    if (!row.message_id) continue;
+    const previous = costByMessageId.get(row.message_id) ?? 0;
+    costByMessageId.set(row.message_id, previous + Number(row.cost_micro_usd ?? 0));
+  }
+
+  const messages: MessageRow[] = messagesData.map((m) => ({
     id: m.id,
     role: m.role as MessageRow["role"],
     content: m.content,
     synthetic: m.synthetic,
     created_at: m.created_at,
+    costMicroUsd: costByMessageId.get(m.id),
   }));
 
   const approvalsByToolUseId = await pairApprovalsWithMessages({
