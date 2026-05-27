@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { getToolResultMap } from "@/lib/claude/message-blocks";
+import { normalizeGfmTables } from "@/lib/markdown/normalize-gfm-tables";
 import {
   MARKDOWN_COMPONENTS,
   MessageBubble,
@@ -116,7 +117,7 @@ function OptimisticUserMessage({ text, failed }: { text: string; failed: boolean
       >
         <div className="prose-chat text-[13px] leading-snug">
           <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
-            {text}
+            {normalizeGfmTables(text)}
           </ReactMarkdown>
         </div>
       </div>
@@ -144,7 +145,7 @@ function StreamingTurn({
         <div className="max-w-[80%] bg-surface text-text-primary px-3 py-2 border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark outline outline-1 outline-border-darker">
           <div className="prose-chat text-[13px] leading-snug">
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
-              {text}
+              {normalizeGfmTables(text)}
             </ReactMarkdown>
           </div>
         </div>
