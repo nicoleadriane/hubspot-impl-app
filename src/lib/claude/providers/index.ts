@@ -146,4 +146,116 @@ export function resolveModel(input: {
   return { provider: providerId, model: getDefaultModel(providerId) };
 }
 
+// -----------------------------------------------------------------------------
+// Form-submit validation — single source of truth for "is this (provider, model)
+// pair valid?" used by every server action that touches `preferred_provider` or
+// a `preferred_model`/`default_model` column. ADR 0003 anchors the rule:
+// actions reject explicit typos; the chat-loop `resolveModel` handles silent
+// drift across Initiative provider changes.
+//
+// Two functions, one per call-site shape:
+//
+//   validateInitiativeProviderModel — Initiative actions; user picks BOTH
+//     provider and model in the form. Provider may be patched alone (then any
+//     valid model id is accepted later), patched with a matching model, or
+//     model patched alone iff `allowLoose` (updateInitiativeAction only —
+//     leans on resolveModel's lazy fallback for the resulting drift).
+//
+//   validateTaskModel — Task actions; provider is FIXED (locked at the
+//     Initiative level per ADR 0003). User picks only a model; we validate it
+//     belongs to the Initiative's current provider.
+//
+// Both accept raw FormData entry values (string | File | null | undefined) and
+// normalise internally — empty string means "clear this column" and returns
+// `{ ok: true, model: null }`. `model: undefined` in the result means "no
+// change" (the caller skips the column on patch).
+// -----------------------------------------------------------------------------
+
+export type ProviderModelValidation =
+  | { ok: true; provider?: ProviderId; model?: string | null }
+  | { ok: false; error: string };
+
+export function validateInitiativeProviderModel(input: {
+  provider: unknown;
+  model: unknown;
+  allowLoose?: boolean;
+}): ProviderModelValidation {
+  const provider = coerceFormString(input.provider);
+  const modelRaw = coerceFormString(input.model);
+  const modelIsClear = modelRaw === "";
+  const model = modelRaw && !modelIsClear ? modelRaw : null;
+
+  // Nothing to patch.
+  if (!provider && model === null && !modelIsClear) {
+    return { ok: true };
+  }
+
+  // Model-only patch.
+  if (!provider) {
+    if (!input.allowLoose) {
+      return {
+        ok: false,
+        error: "Selecione um provider antes de escolher um modelo.",
+      };
+    }
+    return modelIsClear ? { ok: true, model: null } : { ok: true, model: model ?? undefined };
+  }
+
+  if (!isProviderId(provider)) {
+    return { ok: false, error: `Provider inválido: ${provider}` };
+  }
+
+  if (modelIsClear) {
+    return { ok: true, provider, model: null };
+  }
+  if (!model) {
+    return { ok: true, provider };
+  }
+  if (!isModelValidForProvider(provider, model)) {
+    return {
+      ok: false,
+      error: `Modelo ${model} não pertence ao provider ${provider}.`,
+    };
+  }
+  return { ok: true, provider, model };
+}
+
+export function validateTaskModel(input: {
+  model: unknown;
+  lockedProvider: string;
+}): ProviderModelValidation {
+  const modelRaw = coerceFormString(input.model);
+  const modelIsClear = modelRaw === "";
+
+  if (!modelRaw && !modelIsClear) {
+    return { ok: true };
+  }
+  if (modelIsClear) {
+    return { ok: true, model: null };
+  }
+
+  if (!isProviderId(input.lockedProvider)) {
+    return {
+      ok: false,
+      error: `Provider inválido na iniciativa: ${input.lockedProvider}`,
+    };
+  }
+  if (!isModelValidForProvider(input.lockedProvider, modelRaw)) {
+    return {
+      ok: false,
+      error: `Modelo ${modelRaw} não pertence ao provider ${input.lockedProvider} da iniciativa.`,
+    };
+  }
+  return { ok: true, model: modelRaw };
+}
+
+// Accepts a FormData entry value (or anything else) and returns a trimmed string
+// when it's a non-empty string, the empty string when it's an empty string
+// (a meaningful "clear" sentinel), or null otherwise (File/null/undefined/etc).
+function coerceFormString(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  return trimmed;
+}
+
 export type { ChatProvider, ChatTurnInput, ChatTurnHandle, ProviderId, ProviderCapabilities } from "./types";
