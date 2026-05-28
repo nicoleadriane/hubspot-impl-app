@@ -99,6 +99,33 @@ export async function deleteContextAction(
   return { ok: true };
 }
 
+export type DeleteWorkspaceInitiativeFileState = { ok: boolean; error?: string };
+
+export async function deleteWorkspaceInitiativeFileAction(
+  _prev: DeleteWorkspaceInitiativeFileState,
+  formData: FormData,
+): Promise<DeleteWorkspaceInitiativeFileState> {
+  const workspaceId = formData.get("workspaceId");
+  const fileId = formData.get("fileId");
+
+  if (typeof workspaceId !== "string" || typeof fileId !== "string") {
+    return { ok: false, error: "Parâmetros faltando" };
+  }
+
+  const access = await requireWorkspaceMember(workspaceId);
+  if (!access.ok) {
+    return { ok: false, error: "Sem permissão para este workspace" };
+  }
+
+  const result = await deleteFile({ fileId });
+  if (!result.ok) {
+    return { ok: false, error: friendlyError(result.error) };
+  }
+
+  revalidatePath(`/workspace/${workspaceId}`);
+  return { ok: true };
+}
+
 // -----------------------------------------------------------------------------
 // Members + Invitations
 // -----------------------------------------------------------------------------
