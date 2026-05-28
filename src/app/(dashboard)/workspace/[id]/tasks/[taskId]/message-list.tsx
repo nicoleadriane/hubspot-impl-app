@@ -1,8 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useMemo, useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import type { ChatImageAttachment } from "@/lib/claude/image-attachments";
 import { getToolResultMap } from "@/lib/claude/message-blocks";
 import { normalizeGfmTables } from "@/lib/markdown/normalize-gfm-tables";
 import {
@@ -29,7 +31,7 @@ type Props = {
   approvalsByToolUseId: Record<string, { expiresAt: string }>;
   streamingText: string;
   streamingToolCalls: StreamingToolCall[];
-  optimisticUserText: string | null;
+  optimisticUserMessage: { text: string; images: ChatImageAttachment[] } | null;
   phase: ChatPhase;
   onApprove: (approval?: {
     toolUseId: string;
@@ -45,7 +47,7 @@ export function MessageList({
   approvalsByToolUseId,
   streamingText,
   streamingToolCalls,
-  optimisticUserText,
+  optimisticUserMessage,
   phase,
   onApprove,
   onReject,
@@ -68,13 +70,13 @@ export function MessageList({
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages.length, streamingText, streamingToolCalls.length, optimisticUserText]);
+  }, [messages.length, streamingText, streamingToolCalls.length, optimisticUserMessage]);
 
   const showEmptyState =
     messages.length === 0 &&
     !streamingText &&
     streamingToolCalls.length === 0 &&
-    !optimisticUserText;
+    !optimisticUserMessage;
 
   return (
     <div className="flex-1 overflow-y-auto px-4 py-3 bg-bg">
@@ -95,8 +97,12 @@ export function MessageList({
         />
       ))}
 
-      {optimisticUserText && (
-        <OptimisticUserMessage text={optimisticUserText} failed={phase === "error"} />
+      {optimisticUserMessage && (
+        <OptimisticUserMessage
+          text={optimisticUserMessage.text}
+          images={optimisticUserMessage.images}
+          failed={phase === "error"}
+        />
       )}
 
       {(streamingText || streamingToolCalls.length > 0) && (
@@ -113,7 +119,15 @@ export function MessageList({
   );
 }
 
-function OptimisticUserMessage({ text, failed }: { text: string; failed: boolean }) {
+function OptimisticUserMessage({
+  text,
+  images,
+  failed,
+}: {
+  text: string;
+  images: ChatImageAttachment[];
+  failed: boolean;
+}) {
   return (
     <div className="flex flex-col items-end my-2 max-w-full">
       <div
@@ -121,11 +135,28 @@ function OptimisticUserMessage({ text, failed }: { text: string; failed: boolean
           failed ? " opacity-60" : ""
         }`}
       >
-        <div className="prose-chat text-[13px] leading-snug">
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
-            {normalizeGfmTables(text)}
-          </ReactMarkdown>
-        </div>
+        {images.length > 0 && (
+          <div className="mb-2 flex flex-wrap gap-2">
+            {images.map((image, index) => (
+              <Image
+                key={`${image.name}-${index}`}
+                src={`data:${image.mediaType};base64,${image.data}`}
+                alt={image.name}
+                width={220}
+                height={160}
+                unoptimized
+                className="h-auto max-h-48 w-auto max-w-[220px] object-contain border border-border-dark bg-bg"
+              />
+            ))}
+          </div>
+        )}
+        {text && (
+          <div className="prose-chat text-[13px] leading-snug">
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+              {normalizeGfmTables(text)}
+            </ReactMarkdown>
+          </div>
+        )}
       </div>
       <div className="text-[10px] text-text-disabled mt-0.5 px-1">
         você · {failed ? "falhou" : "enviando…"}

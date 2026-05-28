@@ -31,6 +31,14 @@ export type WebSearchToolResultBlock = {
   content: unknown;
 };
 export type DocumentBlock = { type: "document"; source: unknown };
+export type ImageBlock = {
+  type: "image";
+  source: {
+    type: "base64";
+    media_type: string;
+    data: string;
+  };
+};
 
 export type MessageBlock =
   | TextBlock
@@ -38,7 +46,8 @@ export type MessageBlock =
   | ToolResultBlock
   | ServerToolUseBlock
   | WebSearchToolResultBlock
-  | DocumentBlock;
+  | DocumentBlock
+  | ImageBlock;
 
 // -- Primitive accessors -----------------------------------------------------
 
@@ -47,6 +56,29 @@ export function getTextBlocks(content: unknown): TextBlock[] {
   for (const raw of arrayOf(content)) {
     if (isObj(raw) && raw.type === "text" && typeof raw.text === "string") {
       out.push({ type: "text", text: raw.text });
+    }
+  }
+  return out;
+}
+
+export function getImageBlocks(content: unknown): ImageBlock[] {
+  const out: ImageBlock[] = [];
+  for (const raw of arrayOf(content)) {
+    if (!isObj(raw) || raw.type !== "image" || !isObj(raw.source)) continue;
+    const source = raw.source;
+    if (
+      source.type === "base64" &&
+      typeof source.media_type === "string" &&
+      typeof source.data === "string"
+    ) {
+      out.push({
+        type: "image",
+        source: {
+          type: "base64",
+          media_type: source.media_type,
+          data: source.data,
+        },
+      });
     }
   }
   return out;
