@@ -80,6 +80,7 @@ export function ToolCard({ name, input, state, result, durationMs, approval }: P
     state === "pending_approval" || state === "expired",
   );
   const tone = TONE[state];
+  const copy = getToolCopy(name);
 
   return (
     <div className="my-1 text-[11px] bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker">
@@ -120,7 +121,7 @@ export function ToolCard({ name, input, state, result, durationMs, approval }: P
           {state === "pending_approval" && approval && (
             <div className="pt-2 mt-1 border-t border-t-border-dark flex items-center gap-2">
               <Button type="button" onClick={approval.onApprove}>
-                Aprovar
+                {copy.approveLabel}
               </Button>
               <Button type="button" onClick={approval.onReject}>
                 Rejeitar
@@ -140,6 +141,13 @@ export function ToolCard({ name, input, state, result, durationMs, approval }: P
       )}
     </div>
   );
+}
+
+function getToolCopy(name: string): { approveLabel: string } {
+  if (name === "update_client_context") {
+    return { approveLabel: "Salvar no contexto" };
+  }
+  return { approveLabel: "Aprovar" };
 }
 
 function Section({ label, children }: { label: string; children: React.ReactNode }) {

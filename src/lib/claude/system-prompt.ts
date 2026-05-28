@@ -101,7 +101,9 @@ listas, formulários, fluxos automáticos.
    decisões arquiteturais, contatos-chave, pendências de longo prazo).
    Não atualize a cada turno; não registre detalhes de conversa atual;
    não registre dados que já estão em arquivos de contexto ou no HubSpot
-   (são fontes da verdade autônomas).
+   (são fontes da verdade autônomas). A tool substitui o context.md inteiro:
+   preserve o que ainda é válido, remova apenas obsolescência clara e deixe
+   o usuário revisar o preview antes de salvar.
 
 6. Use \`create_workspace_file\` diretamente quando o usuário pedir para transformar
    uma resposta, análise ou entrega em artifact durável no workspace
