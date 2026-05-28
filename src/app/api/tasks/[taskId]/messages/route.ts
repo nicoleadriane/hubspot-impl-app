@@ -4,6 +4,13 @@ import { requireTaskMember } from "@/lib/auth/require-task-member";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadWorkspaceBundle } from "@/lib/workspace/load-workspace-bundle";
 import { runChatLoop, resolveModel, type ChatEvent } from "@/lib/claude/chat";
+import {
+  MAX_CHAT_IMAGES,
+  MAX_CHAT_IMAGE_BYTES,
+  isChatImageMediaType,
+  type ChatImageAttachment,
+  type ChatImageMediaType,
+} from "@/lib/claude/image-attachments";
 import { sanitizeAnthropicHistory } from "@/lib/claude/sanitize-history";
 import { buildToolCatalog } from "@/lib/claude/tools";
 import { executeToolUse } from "@/lib/claude/tools/executor";
@@ -16,10 +23,9 @@ import { executeToolUse } from "@/lib/claude/tools/executor";
 // server persists each turn before returning, so client disconnects do not
 // lose work.
 //
-// Body: { content: string } — plain user text. Approval/reject buttons in
-// the UI send canned strings ("Aprovado, prossiga." / "Cancelar.") via this
-// same endpoint; the server makes no distinction. Future: accept content
-// block arrays if user can attach inline files (deferred).
+// Body: { content: string, images?: ChatImageAttachment[] }. Approval/reject
+// buttons in the UI send canned strings ("Aprovado, prossiga." / "Cancelar.")
+// via this same endpoint; the server makes no distinction.
 //
 // Auth: requireTaskMember(taskId) gates the request and yields the Task row
 // in one call. loadWorkspaceBundle is then called for the Client + HubSpot +
@@ -44,9 +50,9 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
   } catch {
     return new Response("Body deve ser JSON com { content: string }.", { status: 400 });
   }
-  const userContent = extractContent(body);
-  if (userContent === null) {
-    return new Response("Body deve ser { content: string } não-vazio.", { status: 400 });
+  const parsedMessage = extractUserMessage(body);
+  if (!parsedMessage.ok) {
+    return new Response(parsedMessage.error, { status: 400 });
   }
   const userMetadata = extractMetadata(body);
 
@@ -101,15 +107,20 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
 
   // Persist user message BEFORE opening the stream — guarantees the user's
   // input is durable even if the stream errors immediately.
-  const userBlocks: Anthropic.Messages.ContentBlockParam[] = [
-    { type: "text", text: userContent },
-  ];
+  const userBlocks = buildUserBlocks(parsedMessage.message);
+  const userAttachments = parsedMessage.message.images.map((image) => ({
+    type: "image",
+    name: image.name,
+    media_type: image.mediaType,
+    size_bytes: image.sizeBytes,
+  }));
   const { data: userMsgRow, error: userMsgErr } = await supabase
     .from("messages")
     .insert({
       task_id: taskId,
       role: "user",
       content: userBlocks as never,
+      attachments: userAttachments as never,
       synthetic: false,
       metadata: userMetadata as never,
     })
@@ -234,12 +245,119 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
   });
 }
 
-function extractContent(body: unknown): string | null {
-  if (typeof body !== "object" || body === null) return null;
+type ParsedUserMessage =
+  | { ok: true; message: { text: string; images: ChatImageAttachment[] } }
+  | { ok: false; error: string };
+
+function extractUserMessage(body: unknown): ParsedUserMessage {
+  if (typeof body !== "object" || body === null) {
+    return { ok: false, error: "Body deve ser JSON com { content: string }." };
+  }
   const content = (body as { content?: unknown }).content;
-  if (typeof content !== "string") return null;
+  if (typeof content !== "string") {
+    return { ok: false, error: "Body deve conter { content: string }." };
+  }
   const trimmed = content.trim();
-  return trimmed.length === 0 ? null : trimmed;
+  const imagesResult = extractImages((body as { images?: unknown }).images);
+  if (!imagesResult.ok) return imagesResult;
+
+  if (trimmed.length === 0 && imagesResult.images.length === 0) {
+    return { ok: false, error: "Envie uma mensagem ou anexe ao menos uma imagem." };
+  }
+
+  return {
+    ok: true,
+    message: {
+      text: trimmed,
+      images: imagesResult.images,
+    },
+  };
+}
+
+type ExtractImagesResult =
+  | { ok: true; images: ChatImageAttachment[] }
+  | { ok: false; error: string };
+
+function extractImages(rawImages: unknown): ExtractImagesResult {
+  if (rawImages === undefined) return { ok: true, images: [] };
+  if (!Array.isArray(rawImages)) {
+    return { ok: false, error: "images deve ser uma lista." };
+  }
+  if (rawImages.length > MAX_CHAT_IMAGES) {
+    return { ok: false, error: `Limite de ${MAX_CHAT_IMAGES} imagens por mensagem.` };
+  }
+
+  const images: ChatImageAttachment[] = [];
+  for (const raw of rawImages) {
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+      return { ok: false, error: "Imagem inválida." };
+    }
+    const input = raw as {
+      name?: unknown;
+      mediaType?: unknown;
+      data?: unknown;
+      sizeBytes?: unknown;
+    };
+    if (typeof input.name !== "string" || input.name.trim().length === 0) {
+      return { ok: false, error: "Imagem sem nome." };
+    }
+    if (typeof input.mediaType !== "string" || !isChatImageMediaType(input.mediaType)) {
+      return { ok: false, error: "Use imagens PNG, JPG, WebP ou GIF." };
+    }
+    if (typeof input.data !== "string" || input.data.length === 0) {
+      return { ok: false, error: "Imagem sem conteúdo." };
+    }
+
+    const decodedSize = getDecodedBase64Size(input.data);
+    if (decodedSize === null) {
+      return { ok: false, error: "Imagem inválida." };
+    }
+    if (decodedSize > MAX_CHAT_IMAGE_BYTES) {
+      return { ok: false, error: "Imagem muito grande." };
+    }
+
+    images.push({
+      name: input.name.trim(),
+      mediaType: input.mediaType,
+      data: input.data,
+      sizeBytes: decodedSize,
+    });
+  }
+
+  return { ok: true, images };
+}
+
+function getDecodedBase64Size(data: string): number | null {
+  const normalized = data.trim();
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(normalized) || normalized.length % 4 !== 0) {
+    return null;
+  }
+  const buffer = Buffer.from(normalized, "base64");
+  if (buffer.toString("base64").replace(/=+$/, "") !== normalized.replace(/=+$/, "")) {
+    return null;
+  }
+  return buffer.byteLength;
+}
+
+function buildUserBlocks(message: {
+  text: string;
+  images: ChatImageAttachment[];
+}): Anthropic.Messages.ContentBlockParam[] {
+  const blocks: Anthropic.Messages.ContentBlockParam[] = [];
+  if (message.text) {
+    blocks.push({ type: "text", text: message.text });
+  }
+  for (const image of message.images) {
+    blocks.push({
+      type: "image",
+      source: {
+        type: "base64",
+        media_type: image.mediaType as ChatImageMediaType,
+        data: image.data,
+      },
+    });
+  }
+  return blocks;
 }
 
 // Optional metadata sidecar persisted on the user message row. Today only

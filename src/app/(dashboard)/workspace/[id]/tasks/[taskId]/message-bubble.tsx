@@ -1,12 +1,15 @@
 "use client";
 
+import Image from "next/image";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
+  getImageBlocks,
   getServerToolUses,
   getTextBlocks,
   getToolUses,
   getWebSearchResults,
+  type ImageBlock,
 } from "@/lib/claude/message-blocks";
 import { normalizeGfmTables } from "@/lib/markdown/normalize-gfm-tables";
 import { formatCost } from "@/lib/format/cost";
@@ -102,6 +105,7 @@ export function MessageBubble({
 
   const isUser = message.role === "user";
   const textBlocks = getTextBlocks(message.content);
+  const imageBlocks = getImageBlocks(message.content);
   const toolUseBlocks = getToolUses(message.content);
   const serverToolUseBlocks = getServerToolUses(message.content);
   const webSearchResults = getWebSearchResults(message.content);
@@ -113,10 +117,11 @@ export function MessageBubble({
 
   return (
     <div className={`flex flex-col ${align} my-2 max-w-full`}>
-      {textBlocks.length > 0 && (
+      {(textBlocks.length > 0 || imageBlocks.length > 0) && (
         <div
           className={`max-w-[80%] ${bubbleTone} px-3 py-2 border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark outline outline-1 outline-border-darker`}
         >
+          {imageBlocks.length > 0 && <MessageImages images={imageBlocks} />}
           {textBlocks.map((block, i) => (
             <div key={i} className="prose-chat text-[13px] leading-snug">
               <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
@@ -184,6 +189,24 @@ export function MessageBubble({
           ? ` · ${formatCost(message.costMicroUsd)}`
           : ""}
       </div>
+    </div>
+  );
+}
+
+function MessageImages({ images }: { images: ImageBlock[] }) {
+  return (
+    <div className="mb-2 flex flex-wrap gap-2">
+      {images.map((image, index) => (
+        <Image
+          key={`${image.source.media_type}-${index}`}
+          src={`data:${image.source.media_type};base64,${image.source.data}`}
+          alt="Imagem enviada"
+          width={280}
+          height={200}
+          unoptimized
+          className="h-auto max-h-64 w-auto max-w-[280px] object-contain border border-border-dark bg-bg"
+        />
+      ))}
     </div>
   );
 }

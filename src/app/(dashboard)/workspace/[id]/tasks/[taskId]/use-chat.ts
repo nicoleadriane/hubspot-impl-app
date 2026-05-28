@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import type { ChatEvent } from "@/lib/claude/chat-events";
+import type { ChatImageAttachment } from "@/lib/claude/image-attachments";
 
 // =============================================================================
 // Streaming chat hook. Consumes the SSE stream from
@@ -60,10 +61,14 @@ export function useChat({ taskId, onDone }: UseChatOptions) {
   }, []);
 
   const sendMessage = useCallback(
-    async (content: string, metadata?: SendMessageMetadata) => {
+    async (
+      content: string,
+      metadata?: SendMessageMetadata,
+      images: ChatImageAttachment[] = [],
+    ) => {
       if (phase === "sending" || phase === "streaming") return;
       const trimmed = content.trim();
-      if (!trimmed) return;
+      if (!trimmed && images.length === 0) return;
 
       setPhase("sending");
       setError(null);
@@ -72,9 +77,16 @@ export function useChat({ taskId, onDone }: UseChatOptions) {
       const controller = new AbortController();
       abortRef.current = controller;
 
-      const payload: { content: string; metadata?: SendMessageMetadata } = { content: trimmed };
+      const payload: {
+        content: string;
+        metadata?: SendMessageMetadata;
+        images?: ChatImageAttachment[];
+      } = { content: trimmed };
       if (metadata && Object.keys(metadata).length > 0) {
         payload.metadata = metadata;
+      }
+      if (images.length > 0) {
+        payload.images = images;
       }
 
       let response: Response;
