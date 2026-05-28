@@ -122,7 +122,7 @@ export function InitiativeSidebar({
               <p className="px-2 py-1 text-[11px] text-text-disabled">Nenhuma task</p>
             ) : (
               tasks.map((task) => {
-                const href = `/workspace/${workspaceId}/tasks/${task.id}`;
+                const href = `${base}?chat=${task.id}`;
                 const active = pathname === href;
                 return (
                   <Link

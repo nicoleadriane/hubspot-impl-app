@@ -58,7 +58,7 @@ export default async function InitiativeTasksPage({
                 </Td>
                 <Td>
                   <Link
-                    href={`/workspace/${workspaceId}/tasks/${t.id}`}
+                    href={`/workspace/${workspaceId}/initiatives/${initiativeId}?chat=${t.id}`}
                     className="text-accent underline"
                   >
                     {t.title}

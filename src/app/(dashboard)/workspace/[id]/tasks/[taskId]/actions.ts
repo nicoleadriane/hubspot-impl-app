@@ -113,17 +113,20 @@ export async function updateTaskModelAction(input: {
 
   const supabase = await createSupabaseServerClient();
 
+  const { data: task } = await supabase
+    .from("tasks")
+    .select("workspace_id, initiative_id, initiatives!inner(preferred_provider)")
+    .eq("id", input.taskId)
+    .maybeSingle<{
+      workspace_id: string;
+      initiative_id: string;
+      initiatives: { preferred_provider: string };
+    }>();
+  if (!task || task.workspace_id !== input.workspaceId) {
+    return { ok: false, error: "Task não encontrada." };
+  }
+
   if (input.model !== "") {
-    // Look up the Initiative's current provider to validate the pair.
-    const { data: task } = await supabase
-      .from("tasks")
-      .select("initiative_id, initiatives!inner(preferred_provider)")
-      .eq("id", input.taskId)
-      .maybeSingle<{
-        initiative_id: string;
-        initiatives: { preferred_provider: string };
-      }>();
-    if (!task) return { ok: false, error: "Task não encontrada." };
     const validation = validateTaskModel({
       model: input.model,
       lockedProvider: task.initiatives.preferred_provider,
@@ -139,6 +142,7 @@ export async function updateTaskModelAction(input: {
   if (error) return { ok: false, error: error.message };
 
   revalidatePath(`/workspace/${input.workspaceId}/tasks/${input.taskId}`);
+  revalidatePath(`/workspace/${input.workspaceId}/initiatives/${task.initiative_id}`);
   return { ok: true };
 }
 

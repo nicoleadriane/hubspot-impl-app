@@ -17,7 +17,7 @@ type Props = {
   workspaceId: string;
   context: string | null;
   contextUpdatedAt: string | null;
-  originatingTask: { id: string; title: string } | null;
+  originatingTask: { id: string; title: string; initiativeId: string } | null;
 };
 
 export function ContextPanel({
@@ -43,7 +43,7 @@ export function ContextPanel({
             <>
               {" · via task "}
               <Link
-                href={`/workspace/${workspaceId}/tasks/${originatingTask.id}`}
+                href={`/workspace/${workspaceId}/initiatives/${originatingTask.initiativeId}?chat=${originatingTask.id}`}
                 className="text-accent underline"
               >
                 {originatingTask.title}
