@@ -54,6 +54,7 @@ export type Tool = {
 // uses this set in PR 7 to force dry_run on the first attempt and route
 // through pending_write_approvals. Read tools pass straight through.
 export const WRITE_TOOL_NAMES = new Set<string>([
+  "update_client_context",
   "create_hubspot_object",
   "update_hubspot_object",
   "bulk_upsert_hubspot_objects",
