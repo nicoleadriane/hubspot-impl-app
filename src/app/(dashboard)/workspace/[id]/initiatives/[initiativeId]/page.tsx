@@ -414,16 +414,24 @@ function CategoryPane({
       ) : (
         <div className="space-y-1">
           {files.map((file) => (
-            <Link
+            <div
               key={file.id}
-              href={withQuery(base, { chat: activeTaskId, file: file.id })}
-              className="grid grid-cols-[1fr_72px] gap-2 border border-border-dark px-2 py-1 text-[11px] hover:bg-surface-raised"
+              className="grid grid-cols-[1fr_72px_86px] items-center gap-2 border border-border-dark px-2 py-1 text-[11px] hover:bg-surface-raised"
             >
-              <span className="truncate" title={file.name}>
+              <Link
+                href={withQuery(base, { chat: activeTaskId, file: file.id })}
+                className="truncate text-accent underline"
+                title={file.name}
+              >
                 {file.name}
-              </span>
+              </Link>
               <span className="font-mono text-text-disabled">{formatBytes(file.size_bytes)}</span>
-            </Link>
+              <DeleteInitiativeFileButton
+                workspaceId={workspaceId}
+                initiativeId={initiativeId}
+                fileId={file.id}
+              />
+            </div>
           ))}
         </div>
       )}
@@ -453,6 +461,14 @@ function FilePane({
         <span>{formatBytes(file.size_bytes)}</span>
         <span className="text-text-disabled">Enviado</span>
         <span>{new Date(file.uploaded_at).toLocaleString("pt-BR")}</span>
+        <span className="text-text-disabled">Ações</span>
+        <span>
+          <DeleteInitiativeFileButton
+            workspaceId={workspaceId}
+            initiativeId={initiativeId}
+            fileId={file.id}
+          />
+        </span>
       </div>
 
       {preview?.kind === "text" ? (
@@ -465,14 +481,6 @@ function FilePane({
           o arquivo pelo catálogo quando você pedir no chat.
         </div>
       )}
-
-      <div className="mt-3">
-        <DeleteInitiativeFileButton
-          workspaceId={workspaceId}
-          initiativeId={initiativeId}
-          fileId={file.id}
-        />
-      </div>
     </Panel>
   );
 }

@@ -9,6 +9,7 @@ import { listInitiatives } from "@/lib/initiatives/list-initiatives";
 import { ConnectHubspotButton } from "../../clients/_components/connect-hubspot-button";
 import { UploadContextForm } from "./_components/upload-context-form";
 import { DeleteContextButton } from "./_components/delete-context-button";
+import { DeleteWorkspaceInitiativeFileButton } from "./_components/delete-workspace-initiative-file-button";
 import { InitiativeStatusBadge } from "./_components/initiative-status-badge";
 import { ContextPanel } from "./_components/context-panel";
 import { MembersPanel } from "./_components/members-panel";
@@ -216,6 +217,7 @@ export default async function WorkspacePage({
                 <Th className="w-28">Pasta</Th>
                 <Th className="w-24">Tamanho</Th>
                 <Th className="w-36">Enviado</Th>
+                <Th className="w-24"> </Th>
               </tr>
             </thead>
             <tbody>
@@ -247,6 +249,12 @@ export default async function WorkspacePage({
                   <Td>{formatBytes(f.size_bytes)}</Td>
                   <Td className="text-text-disabled">
                     {new Date(f.uploaded_at).toLocaleDateString("pt-BR")}
+                  </Td>
+                  <Td>
+                    <DeleteWorkspaceInitiativeFileButton
+                      workspaceId={workspace.id}
+                      fileId={f.id}
+                    />
                   </Td>
                 </tr>
               ))}
