@@ -227,10 +227,16 @@ async function runReal(
 
   const result = await safeExecute(input.tool, input.toolUse.input, input.ctx);
 
-  // One-shot: delete the approval row whether real execution succeeded or
-  // failed. A failed write does not grant a second free attempt — Claude
-  // must redo the dry-run with possibly-adjusted input.
-  await admin.from("pending_write_approvals").delete().eq("id", approval.id);
+  // One-shot: delete every matching approval row whether real execution
+  // succeeded or failed. Repeated dry-runs can create duplicate pending rows
+  // for the same hash; consuming all prevents a second approval message from
+  // replaying the same write.
+  await admin
+    .from("pending_write_approvals")
+    .delete()
+    .eq("workspace_id", input.ctx.workspaceId)
+    .eq("tool_name", input.toolUse.name)
+    .eq("input_hash", hash);
 
   const durationMs = Date.now() - startedAt;
   await recordAuditLog({

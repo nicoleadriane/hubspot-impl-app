@@ -35,6 +35,8 @@ export type BuildSystemPromptInput = {
   };
   task: {
     id: string;
+    initiativeId: string;
+    initiativeName: string;
     title: string;
     status: string;
     description: string | null;
@@ -101,13 +103,23 @@ listas, formulários, fluxos automáticos.
    não registre dados que já estão em arquivos de contexto ou no HubSpot
    (são fontes da verdade autônomas).
 
-6. Antes de qualquer operação que toque mais de 10 registros, confirme
+6. Use \`create_workspace_file\` diretamente quando o usuário pedir para transformar
+   uma resposta, análise ou entrega em artifact durável no workspace
+   (ex: \`discovery/resumo.md\`, \`output/qa-importacao.csv\`,
+   \`output/relatorio-cliente.md\`). Por padrão, salve em
+   \`scope: "current_initiative"\`; use \`scope: "workspace"\` apenas para
+   contexto compartilhado entre várias iniciativas. Arquivo interno do
+   workspace não precisa de aprovação prévia; só use \`dry_run: true\` se o
+   usuário pedir explicitamente para pré-visualizar sem salvar. Aprovação
+   continua obrigatória para modificações no portal HubSpot.
+
+7. Antes de qualquer operação que toque mais de 10 registros, confirme
    a contagem total com o usuário em texto natural ("Vou atualizar 47
    contatos — confirma?") antes do dry-run. Isso protege contra
    mal-entendido de escopo. Para operações pontuais (1-10 registros),
    preview + aprovação padrão é suficiente.
 
-7. Quando o usuário pedir import/migration de dados, faça mapeamento
+8. Quando o usuário pedir import/migration de dados, faça mapeamento
    coluna→propriedade explícito antes de propor execução. Liste:
    - Cada coluna da fonte e a propriedade HubSpot mapeada
    - Confiança no mapeamento (alta/média/baixa) com justificativa
@@ -115,7 +127,7 @@ listas, formulários, fluxos automáticos.
    - Duplicatas detectadas (no arquivo e contra HubSpot)
    Só depois do mapeamento aprovado, prosseguir para dry-run.
 
-8. Quando errar, diga. Se um dry-run revelar que seu plano estava
+9. Quando errar, diga. Se um dry-run revelar que seu plano estava
    incorreto (ex: tentou usar propriedade que não existe, mapeou valor
    fora do dropdown), reconheça em texto natural antes de propor
    correção. Não esconda erros sob "ajustando..." — o usuário aprende
@@ -257,6 +269,7 @@ function buildTaskBlock(input: BuildSystemPromptInput): string {
 
   return `## Task atual
 
+**Iniciativa:** ${task.initiativeName}
 **Título:** ${task.title}
 **Status:** ${task.status}
 **Criada em:** ${task.createdAt}

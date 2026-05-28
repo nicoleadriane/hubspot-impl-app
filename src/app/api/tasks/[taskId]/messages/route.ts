@@ -5,6 +5,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadWorkspaceBundle } from "@/lib/workspace/load-workspace-bundle";
 import { runChatLoop, resolveModel, type ChatEvent } from "@/lib/claude/chat";
 import { sanitizeAnthropicHistory } from "@/lib/claude/sanitize-history";
+import { buildToolCatalog } from "@/lib/claude/tools";
+import { executeToolUse } from "@/lib/claude/tools/executor";
 
 // =============================================================================
 // POST /api/tasks/[taskId]/messages
@@ -68,7 +70,7 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
   const [initiativeResp, bundleResult] = await Promise.all([
     supabase
       .from("initiatives")
-      .select("preferred_provider, default_model")
+      .select("id, name, preferred_provider, default_model")
       .eq("id", task.initiative_id)
       .maybeSingle(),
     loadWorkspaceBundle({ workspaceId: task.workspace_id }),
@@ -76,6 +78,7 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
   if (!initiativeResp.data) {
     return new Response("Initiative não encontrada.", { status: 500 });
   }
+  const initiative = initiativeResp.data;
   if (!bundleResult.ok) {
     if (bundleResult.reason === "not_signed_in") {
       return new Response("Não autenticado.", { status: 401 });
@@ -118,6 +121,8 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
     });
   }
 
+  const approvedToolUse = extractApprovedToolUse(userMetadata);
+
   // History sanitisation lives in `src/lib/claude/sanitize-history.ts` —
   // the two repair passes (orphan tool_uses + consecutive user collapse) are
   // a load-bearing invariant before every Anthropic call. Persisted rows
@@ -153,6 +158,18 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
       });
 
       try {
+        if (approvedToolUse) {
+          await executeApprovedToolUse({
+            approvedToolUse,
+            workspaceId: bundle.workspace.id,
+            userId: user.id,
+            taskId: task.id,
+            initiativeId: task.initiative_id,
+            emit,
+          });
+          return;
+        }
+
         await runChatLoop({
           workspaceId: bundle.workspace.id,
           userId: user.id,
@@ -170,6 +187,8 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
             },
             task: {
               id: task.id,
+              initiativeId: task.initiative_id,
+              initiativeName: initiative.name,
               title: task.title,
               status: task.status,
               description: task.description,
@@ -233,3 +252,94 @@ function extractMetadata(body: unknown): Record<string, unknown> | null {
   return meta as Record<string, unknown>;
 }
 
+type ApprovedToolUse = {
+  toolUseId: string;
+  toolName: string;
+  toolInput: unknown;
+  assistantMessageId: string;
+};
+
+function extractApprovedToolUse(metadata: Record<string, unknown> | null): ApprovedToolUse | null {
+  if (!metadata || metadata.source !== "tool_approval") return null;
+  if (typeof metadata.tool_use_id !== "string") return null;
+  if (typeof metadata.tool_name !== "string") return null;
+  if (typeof metadata.assistant_message_id !== "string") return null;
+  return {
+    toolUseId: metadata.tool_use_id,
+    toolName: metadata.tool_name,
+    toolInput: metadata.tool_input,
+    assistantMessageId: metadata.assistant_message_id,
+  };
+}
+
+async function executeApprovedToolUse(input: {
+  approvedToolUse: ApprovedToolUse;
+  workspaceId: string;
+  userId: string;
+  taskId: string;
+  initiativeId: string;
+  emit: (event: ChatEvent) => void;
+}): Promise<void> {
+  const supabase = await createSupabaseServerClient();
+  const toolInput =
+    typeof input.approvedToolUse.toolInput === "object" && input.approvedToolUse.toolInput !== null
+      ? { ...(input.approvedToolUse.toolInput as Record<string, unknown>), dry_run: false }
+      : { dry_run: false };
+
+  const ctx = {
+    workspaceId: input.workspaceId,
+    userId: input.userId,
+    taskId: input.taskId,
+    initiativeId: input.initiativeId,
+    claudeMessageId: input.approvedToolUse.assistantMessageId,
+  };
+  const result = await executeToolUse({
+    toolUse: {
+      id: input.approvedToolUse.toolUseId,
+      name: input.approvedToolUse.toolName,
+      input: toolInput,
+    },
+    ctx,
+    catalog: buildToolCatalog(ctx),
+  });
+
+  input.emit({
+    type: "tool_executed",
+    tool_use_id: input.approvedToolUse.toolUseId,
+    name: input.approvedToolUse.toolName,
+    input: toolInput,
+    assistantMessageId: input.approvedToolUse.assistantMessageId,
+    result: result.block.content,
+    is_error: result.isError,
+    durationMs: result.durationMs,
+    pendingApproval: result.pendingApproval,
+  });
+
+  const { data: syntheticRow, error } = await supabase
+    .from("messages")
+    .insert({
+      task_id: input.taskId,
+      role: "user",
+      content: [result.block] as never,
+      synthetic: true,
+    })
+    .select("id")
+    .single();
+
+  if (error || !syntheticRow) {
+    input.emit({
+      type: "error",
+      code: "synthetic_persist_failed",
+      message: error?.message ?? "unknown",
+    });
+    return;
+  }
+
+  input.emit({
+    type: "turn_persisted",
+    messageId: syntheticRow.id,
+    role: "user",
+    synthetic: true,
+  });
+  input.emit({ type: "done", rounds: 1 });
+}

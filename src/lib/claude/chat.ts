@@ -163,7 +163,13 @@ export async function runChatLoop(input: RunChatLoopInput): Promise<void> {
     // the assistant message id (audit_log + update_client_context need it).
     const toolUseBlocks = getToolUses(finalMessage.content);
 
-    const ctx = { workspaceId, userId, claudeMessageId: assistantRow.id };
+    const ctx = {
+      workspaceId,
+      userId,
+      taskId,
+      initiativeId: input.systemPromptInput.task.initiativeId,
+      claudeMessageId: assistantRow.id,
+    };
     const catalog = buildToolCatalog(ctx);
 
     const toolResults = await Promise.all(
@@ -178,6 +184,7 @@ export async function runChatLoop(input: RunChatLoopInput): Promise<void> {
           tool_use_id: block.id,
           name: block.name,
           input: block.input,
+          assistantMessageId: assistantRow.id,
           result: result.block.content,
           is_error: result.isError,
           durationMs: result.durationMs,
@@ -281,6 +288,7 @@ async function auditServerToolUses(input: {
       tool_use_id: use.id,
       name: use.name,
       input: use.input,
+      assistantMessageId: ctx.claudeMessageId,
       result: rawResult,
       is_error: isError,
       durationMs: 0, // server-side; we don't have Anthropic's timing

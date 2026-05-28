@@ -82,7 +82,12 @@ type MessageBubbleProps = {
   message: MessageRow;
   toolResults: ToolResultLookup;
   approvalsByToolUseId: Record<string, { expiresAt: string }>;
-  onApprove: () => void;
+  onApprove: (approval?: {
+    toolUseId: string;
+    toolName: string;
+    toolInput: unknown;
+    assistantMessageId: string;
+  }) => void;
   onReject: () => void;
 };
 
@@ -138,7 +143,17 @@ export function MessageBubble({
                 durationMs={match?.durationMs}
                 approval={
                   state === "pending_approval" && approval
-                    ? { expiresAt: approval.expiresAt, onApprove, onReject }
+                    ? {
+                        expiresAt: approval.expiresAt,
+                        onApprove: () =>
+                          onApprove({
+                            toolUseId: tu.id,
+                            toolName: tu.name,
+                            toolInput: tu.input,
+                            assistantMessageId: message.id,
+                          }),
+                        onReject,
+                      }
                     : undefined
                 }
               />

@@ -19,6 +19,8 @@ import type Anthropic from "@anthropic-ai/sdk";
 export type ToolContext = {
   workspaceId: string;
   userId: string;
+  taskId: string;
+  initiativeId: string;
   // The assistant message row that contained the tool_use block triggering
   // this execution. Used for audit_log.claude_message_id and (for the
   // update_client_context tool) workspaces.context_updated_by_message_id.

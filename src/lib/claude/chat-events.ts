@@ -15,6 +15,7 @@ export type ChatEvent =
       tool_use_id: string;
       name: string;
       input: unknown;
+      assistantMessageId?: string;
       result: unknown;
       is_error: boolean;
       durationMs: number;
