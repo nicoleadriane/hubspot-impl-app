@@ -15,6 +15,7 @@ import { readFile } from "@/lib/workspace-files/read-file";
 import { ChatClient } from "../../tasks/[taskId]/chat-client";
 import { IncompleteTurnBanner } from "../../tasks/[taskId]/incomplete-turn-banner";
 import type { MessageRow } from "../../tasks/[taskId]/message-bubble";
+import { TaskModelSelector } from "../../tasks/[taskId]/_components/task-model-selector";
 import { TaskStatusSelector } from "../../tasks/[taskId]/_components/task-status-selector";
 import { InitiativeActions } from "./_components/initiative-actions";
 import { UploadInitiativeFileForm } from "./_components/upload-initiative-file-form";
@@ -27,6 +28,7 @@ type TaskNode = {
   id: string;
   title: string;
   status: string;
+  preferred_model: string | null;
   created_at: string;
 };
 
@@ -75,7 +77,7 @@ export default async function InitiativeWorkbenchPage({
   const [tasksResult, filesResult, workspaceFilesResult] = await Promise.all([
     supabase
       .from("tasks")
-      .select("id, title, status, created_at")
+      .select("id, title, status, preferred_model, created_at")
       .eq("initiative_id", initiativeId)
       .order("created_at", { ascending: false }),
     supabase
@@ -124,25 +126,26 @@ export default async function InitiativeWorkbenchPage({
         {activeTask && chatData ? (
           <div className="flex h-full min-h-0 flex-col gap-2">
             <Panel title="Chat">
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <div className="min-w-0">
+              <div className="flex items-start justify-between gap-2 text-[11px]">
+                <div className="min-w-0 flex-1">
                   <p className="truncate font-bold" title={activeTask.title}>
                     {activeTask.title}
                   </p>
-                  <div className="mt-1">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                     <TaskStatusSelector
                       workspaceId={workspaceId}
                       taskId={activeTask.id}
                       currentStatus={activeTask.status}
                     />
+                    <TaskModelSelector
+                      workspaceId={workspaceId}
+                      taskId={activeTask.id}
+                      initiativeProvider={initiative.preferred_provider}
+                      currentModel={activeTask.preferred_model}
+                      initiativeDefaultModel={initiative.default_model}
+                    />
                   </div>
                 </div>
-                <Link
-                  href={`/workspace/${workspaceId}/tasks/${activeTask.id}`}
-                  className="shrink-0 text-accent underline"
-                >
-                  página da task
-                </Link>
               </div>
             </Panel>
             {chatData.incompleteTurn && <IncompleteTurnBanner />}

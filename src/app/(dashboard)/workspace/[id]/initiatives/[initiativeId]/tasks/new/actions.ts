@@ -77,5 +77,5 @@ export async function createTaskAction(
 
   revalidatePath(`/workspace/${workspaceId}`);
   revalidatePath(`/workspace/${workspaceId}/initiatives/${initiativeId}`);
-  redirect(`/workspace/${workspaceId}/tasks/${data.id}`);
+  redirect(`/workspace/${workspaceId}/initiatives/${initiativeId}?chat=${data.id}`);
 }

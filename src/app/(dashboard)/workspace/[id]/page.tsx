@@ -91,7 +91,7 @@ export default async function WorkspacePage({
   // Originating task for the context.md panel: workspaces.context_updated_by_message_id
   // → messages.task_id → tasks.{id,title}. Two cheap roundtrips; PostgREST's
   // embedded-resource form would also work but the join column is nullable.
-  let originatingTask: { id: string; title: string } | null = null;
+  let originatingTask: { id: string; title: string; initiativeId: string } | null = null;
   if (workspace.context_updated_by_message_id) {
     const { data: msg } = await supabase
       .from("messages")
@@ -101,10 +101,10 @@ export default async function WorkspacePage({
     if (msg?.task_id) {
       const { data: t } = await supabase
         .from("tasks")
-        .select("id, title")
+        .select("id, title, initiative_id")
         .eq("id", msg.task_id)
         .maybeSingle();
-      if (t) originatingTask = { id: t.id, title: t.title };
+      if (t) originatingTask = { id: t.id, title: t.title, initiativeId: t.initiative_id };
     }
   }
 

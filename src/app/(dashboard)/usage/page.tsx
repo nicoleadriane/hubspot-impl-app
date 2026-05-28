@@ -118,6 +118,7 @@ export default async function UsagePage() {
       taskId: c.task_id,
       taskTitle: task.title,
       workspaceId: workspace.id,
+      initiativeId: task.initiatives.id,
       clientName,
       initiativeName: task.initiatives.name,
       inputTokens: input + cacheRead + cacheCreation,
@@ -163,7 +164,7 @@ export default async function UsagePage() {
                 <Td className="text-text-disabled">{r.initiativeName}</Td>
                 <Td>
                   <Link
-                    href={`/workspace/${r.workspaceId}/tasks/${r.taskId}`}
+                    href={`/workspace/${r.workspaceId}/initiatives/${r.initiativeId}?chat=${r.taskId}`}
                     className="text-accent underline"
                   >
                     {r.taskTitle}
@@ -215,6 +216,7 @@ type UsageRow = {
   taskId: string;
   taskTitle: string;
   workspaceId: string;
+  initiativeId: string;
   clientName: string;
   initiativeName: string;
   inputTokens: number;
