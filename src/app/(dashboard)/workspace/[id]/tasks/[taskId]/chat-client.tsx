@@ -17,9 +17,9 @@ import type { MessageRow } from "./message-bubble";
 //     attached to the next user send, cleared if the input goes empty
 //   - drawer open/close state
 //
-// onApprove / onReject are canned-message shortcuts: clicking the buttons on
-// an approval card sends "Aprovado, prossiga." or "Cancelar." as a normal
-// chat message. The server has no separate approve endpoint — D4-approval.
+// onApprove sends the approved tool_use metadata alongside the human-visible
+// approval text. The server executes that exact input through the approval
+// gate, avoiding a fragile "Claude must reconstruct the same JSON" roundtrip.
 // =============================================================================
 
 type Props = {
@@ -90,7 +90,28 @@ export function ChatClient({
     setPendingMetadata(null);
   }, [inputValue, pendingMetadata, dispatchSend]);
 
-  const handleApprove = useCallback(() => dispatchSend("Aprovado, prossiga."), [dispatchSend]);
+  const handleApprove = useCallback(
+    (approval?: {
+      toolUseId: string;
+      toolName: string;
+      toolInput: unknown;
+      assistantMessageId: string;
+    }) => {
+      dispatchSend(
+        "Aprovado, prossiga.",
+        approval
+          ? {
+              source: "tool_approval",
+              tool_use_id: approval.toolUseId,
+              tool_name: approval.toolName,
+              tool_input: approval.toolInput,
+              assistant_message_id: approval.assistantMessageId,
+            }
+          : undefined,
+      );
+    },
+    [dispatchSend],
+  );
   const handleReject = useCallback(() => dispatchSend("Cancelar."), [dispatchSend]);
 
   const handlePickTemplate = useCallback((rendered: string, templateId: string) => {

@@ -8,6 +8,7 @@ import * as updateHubspotObject from "./update-hubspot-object";
 import * as bulkUpsertHubspotObjects from "./bulk-upsert-hubspot-objects";
 import * as createHubspotProperty from "./create-hubspot-property";
 import * as bulkCreateHubspotProperties from "./bulk-create-hubspot-properties";
+import * as createWorkspaceFile from "./create-workspace-file";
 import type { Tool, ToolContext } from "./types";
 
 // =============================================================================
@@ -37,6 +38,7 @@ const SOURCES: Array<{
   bulkUpsertHubspotObjects,
   createHubspotProperty,
   bulkCreateHubspotProperties,
+  createWorkspaceFile,
 ];
 
 export function buildToolCatalog(ctx: ToolContext): Tool[] {

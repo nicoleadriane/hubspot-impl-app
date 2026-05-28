@@ -19,8 +19,9 @@ import type { ChatPhase, StreamingToolCall } from "./use-chat";
 // preceding assistant turn via a tool_use_id → result lookup map, so each
 // "Claude turn" renders as a single visual unit (bubble + tool cards).
 //
-// Approvals come pre-paired from the Server Component (keyed by tool_use_id);
-// onApprove / onReject are global callbacks that send canned messages.
+// Approvals come pre-paired from the Server Component (keyed by tool_use_id).
+// Persisted tool cards pass their exact tool_use input to onApprove so the
+// server can execute the reviewed input directly.
 // =============================================================================
 
 type Props = {
@@ -30,7 +31,12 @@ type Props = {
   streamingToolCalls: StreamingToolCall[];
   optimisticUserText: string | null;
   phase: ChatPhase;
-  onApprove: () => void;
+  onApprove: (approval?: {
+    toolUseId: string;
+    toolName: string;
+    toolInput: unknown;
+    assistantMessageId: string;
+  }) => void;
   onReject: () => void;
 };
 
@@ -136,7 +142,12 @@ function StreamingTurn({
 }: {
   text: string;
   toolCalls: StreamingToolCall[];
-  onApprove: () => void;
+  onApprove: (approval?: {
+    toolUseId: string;
+    toolName: string;
+    toolInput: unknown;
+    assistantMessageId: string;
+  }) => void;
   onReject: () => void;
 }) {
   return (
@@ -162,7 +173,21 @@ function StreamingTurn({
               durationMs={tc.durationMs}
               approval={
                 tc.pendingApproval
-                  ? { expiresAt: tc.pendingApproval.expiresAt, onApprove, onReject }
+                  ? {
+                      expiresAt: tc.pendingApproval.expiresAt,
+                      onApprove: () =>
+                        onApprove(
+                          tc.assistantMessageId
+                            ? {
+                                toolUseId: tc.toolUseId,
+                                toolName: tc.name,
+                                toolInput: tc.input,
+                                assistantMessageId: tc.assistantMessageId,
+                              }
+                            : undefined,
+                        ),
+                      onReject,
+                    }
                   : undefined
               }
             />

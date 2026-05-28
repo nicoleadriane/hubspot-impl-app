@@ -27,6 +27,7 @@ export type StreamingToolCall = {
   toolUseId: string;
   name: string;
   input: unknown;
+  assistantMessageId?: string;
   status: "running" | "success" | "error" | "pending_approval";
   result?: unknown;
   durationMs?: number;
@@ -171,12 +172,16 @@ export function useChat({ taskId, onDone }: UseChatOptions) {
                 toolUseId: e.tool_use_id,
                 name: e.name,
                 input: e.input,
+                assistantMessageId: e.assistantMessageId,
                 status,
                 result: e.result,
                 durationMs: e.durationMs,
                 pendingApproval: e.pendingApproval,
               },
             ]);
+            if (e.name === "create_workspace_file" && !e.is_error && !e.pendingApproval) {
+              onDone();
+            }
             break;
           }
           case "error": {
