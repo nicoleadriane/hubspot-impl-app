@@ -23,6 +23,8 @@ Este roadmap define a ordem recomendada para evoluir o app de um workspace com u
 - Memoria permanente do cliente precisa de origem, versao e possibilidade de rollback.
 - Toda acao do agente deve ser explicavel depois: quem pediu, qual modelo decidiu, qual tool executou e qual foi o resultado.
 - Configuracoes de provider/modelo devem ser politicas do workspace do cliente SaaS, nao uma decisao global unica do app.
+- Inicialmente, Bedrock e Vertex AI rodam nas contas cloud gerenciadas pelo SaaS. Contas cloud proprias do cliente ficam fora do escopo ate existir uma exigencia enterprise forte.
+- Clerk deve cuidar de identidade, organizacoes e papeis basicos; entitlements, quotas e enforcement de plano ficam no banco e no backend do app.
 
 ## Fase 0: modelo SaaS multiportal
 
@@ -158,6 +160,8 @@ Objetivo: deixar claro onde dados podem ser processados e permitir que cada clie
 Entregas:
 
 - Configuracao por workspace para provider, modelo padrao, regiao e residencia de dados.
+- Usar contas gerenciadas pelo SaaS para Bedrock e Vertex AI nesta fase.
+- Registrar uso por workspace para custo interno, margem e futura cobranca.
 - Suporte a providers planejados:
   - Anthropic direto;
   - AWS Bedrock;
@@ -204,6 +208,7 @@ Entregas:
   - residencia de dados.
 - Definir se Vertex AI entra na mesma fase ou em uma fase posterior.
 - Definir se a escolha do provider sera habilitada por plano, feature flag ou configuracao manual por workspace.
+- Registrar a decisao: managed provider accounts first; customer-owned cloud later only if enterprise requirement appears.
 
 Prioridade: media.
 
@@ -263,6 +268,53 @@ Entregas:
 
 Prioridade: baixa por enquanto.
 
+## Fase 11: monetizacao, tiers e entitlements
+
+Objetivo: controlar o que cada cliente SaaS pode fazer e quanto pode usar com base no plano contratado.
+
+Entregas:
+
+- Definir planos comerciais e seus entitlements:
+  - quantidade de workspaces;
+  - quantidade de portais HubSpot conectados;
+  - quantidade de membros;
+  - providers disponiveis;
+  - modelos disponiveis;
+  - tools avancadas;
+  - uploads e armazenamento;
+  - auditoria;
+  - contexto/memoria;
+  - automacoes;
+  - suporte multiportal.
+- Definir quotas e medidores:
+  - creditos mensais de IA;
+  - mensagens por mes;
+  - tool calls por mes;
+  - custo/tokens por mes;
+  - arquivos armazenados;
+  - tamanho de upload;
+  - iniciativas e tasks;
+  - acoes HubSpot de escrita;
+  - operacoes em massa.
+- Definir comportamento de limite:
+  - hard limit;
+  - soft limit com aviso;
+  - overage/pay-as-you-go;
+  - bloqueio de modelos ou tools caras por plano.
+- Integrar Clerk como fonte de identidade e organizacoes.
+- Manter entitlements e quotas no banco do app para enforcement consistente no backend.
+- Integrar um billing provider, provavelmente Stripe, para assinatura, plano, invoices e webhooks.
+- Criar checks de entitlement antes de:
+  - conectar portal HubSpot;
+  - criar iniciativa;
+  - enviar mensagem;
+  - chamar modelo caro;
+  - executar tool;
+  - fazer upload;
+  - executar bulk action.
+
+Prioridade: posterior. Esta fase deve vir depois de multiportal, seguranca e provider policy, porque so entao o produto vendido e os medidores principais estarao claros.
+
 ## Ordem recomendada
 
 1. Modelo SaaS multiportal.
@@ -276,6 +328,7 @@ Prioridade: baixa por enquanto.
 9. Bedrock com Claude como provider paralelo.
 10. Piloto por workspace.
 11. Modelos nao-Claude e providers alternativos.
+12. Monetizacao, tiers e entitlements.
 
 ## Primeiro proximo passo
 
