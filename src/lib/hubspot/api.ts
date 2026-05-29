@@ -28,7 +28,7 @@ export type ApiError =
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError };
 
-// Per-process refresh lock: concurrent callers needing the same Workspace's
+// Per-process refresh lock: concurrent callers needing the same portal's
 // token wait on one in-flight refresh instead of racing. Per-process is
 // sufficient pre-prod (single Railway instance). Multi-instance deployments
 // would need a distributed lock — flagged in CONTEXT.md.
@@ -38,45 +38,98 @@ type EnsuredToken =
   | { ok: true; accessToken: string }
   | { ok: false; error: ApiError };
 
-async function ensureFreshToken(workspaceId: string): Promise<EnsuredToken> {
-  const existing = refreshLocks.get(workspaceId);
+type HubspotConnectionRef = {
+  workspaceId: string;
+  hubspotConnectionId?: string | null;
+};
+
+type ConnectionTokenRow = {
+  id: string;
+  access_token: string;
+  expires_at: string;
+  revoked_at: string | null;
+};
+
+async function loadConnectionForToken(
+  input: HubspotConnectionRef,
+): Promise<
+  | { ok: true; row: ConnectionTokenRow }
+  | { ok: false; error: ApiError }
+> {
+  const supabase = createSupabaseAdminClient();
+
+  if (input.hubspotConnectionId) {
+    const { data, error } = await supabase
+      .from("hubspot_connections")
+      .select("id, access_token, expires_at, revoked_at")
+      .eq("workspace_id", input.workspaceId)
+      .eq("id", input.hubspotConnectionId)
+      .maybeSingle();
+    if (error) return { ok: false, error: { kind: "network_error", message: error.message } };
+    if (!data) return { ok: false, error: { kind: "not_connected" } };
+    return { ok: true, row: data };
+  }
+
+  const { data: defaultRow, error: defaultErr } = await supabase
+    .from("hubspot_connections")
+    .select("id, access_token, expires_at, revoked_at")
+    .eq("workspace_id", input.workspaceId)
+    .eq("is_default", true)
+    .maybeSingle();
+  if (defaultErr) {
+    return { ok: false, error: { kind: "network_error", message: defaultErr.message } };
+  }
+  if (defaultRow) return { ok: true, row: defaultRow };
+
+  const { data: firstRow, error: firstErr } = await supabase
+    .from("hubspot_connections")
+    .select("id, access_token, expires_at, revoked_at")
+    .eq("workspace_id", input.workspaceId)
+    .is("revoked_at", null)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (firstErr) return { ok: false, error: { kind: "network_error", message: firstErr.message } };
+  if (!firstRow) return { ok: false, error: { kind: "not_connected" } };
+  return { ok: true, row: firstRow };
+}
+
+async function ensureFreshToken(input: HubspotConnectionRef): Promise<EnsuredToken> {
+  const lockKey = input.hubspotConnectionId ?? input.workspaceId;
+  const existing = refreshLocks.get(lockKey);
   if (existing) {
     await existing;
   }
 
-  const supabase = createSupabaseAdminClient();
-  const { data, error } = await supabase
-    .from("hubspot_connections")
-    .select("access_token, expires_at, revoked_at")
-    .eq("workspace_id", workspaceId)
-    .maybeSingle();
-  if (error) {
-    return { ok: false, error: { kind: "network_error", message: error.message } };
-  }
-  if (!data) {
-    return { ok: false, error: { kind: "not_connected" } };
-  }
-  if (data.revoked_at) {
+  const loaded = await loadConnectionForToken(input);
+  if (!loaded.ok) return { ok: false, error: loaded.error };
+  if (loaded.row.revoked_at) {
     return { ok: false, error: { kind: "reconnect_required", cause: "revoked" } };
   }
 
-  const expiresAt = new Date(data.expires_at).getTime();
+  const expiresAt = new Date(loaded.row.expires_at).getTime();
   if (expiresAt - REFRESH_BUFFER_MS > Date.now()) {
-    return { ok: true, accessToken: decrypt(data.access_token) };
+    return { ok: true, accessToken: decrypt(loaded.row.access_token) };
   }
 
-  return forceRefresh(workspaceId);
+  return forceRefresh({
+    workspaceId: input.workspaceId,
+    hubspotConnectionId: loaded.row.id,
+  });
 }
 
-async function forceRefresh(workspaceId: string): Promise<EnsuredToken> {
+async function forceRefresh(input: {
+  workspaceId: string;
+  hubspotConnectionId: string;
+}): Promise<EnsuredToken> {
   let resolveLock!: () => void;
   const lockPromise = new Promise<void>((resolve) => {
     resolveLock = resolve;
   });
-  refreshLocks.set(workspaceId, lockPromise);
+  refreshLocks.set(input.hubspotConnectionId, lockPromise);
 
   try {
-    const result = await refreshHubspotToken({ workspaceId });
+    const result = await refreshHubspotToken(input);
     if (result.ok) {
       return { ok: true, accessToken: result.accessToken };
     }
@@ -99,17 +152,18 @@ async function forceRefresh(workspaceId: string): Promise<EnsuredToken> {
         };
     }
   } finally {
-    refreshLocks.delete(workspaceId);
+    refreshLocks.delete(input.hubspotConnectionId);
     resolveLock();
   }
 }
 
 export async function hubspotFetch<T>(input: {
   workspaceId: string;
+  hubspotConnectionId?: string | null;
   path: string;
   init?: RequestInit;
 }): Promise<ApiResult<T>> {
-  const fresh = await ensureFreshToken(input.workspaceId);
+  const fresh = await ensureFreshToken(input);
   if (!fresh.ok) return { ok: false, error: fresh.error };
 
   const first = await callOnce<T>(input.path, fresh.accessToken, input.init);
@@ -117,7 +171,12 @@ export async function hubspotFetch<T>(input: {
     !first.ok && first.error.kind === "hubspot_error" && first.error.status === 401;
   if (!isStaleAuth) return first;
 
-  const retryToken = await forceRefresh(input.workspaceId);
+  const loaded = await loadConnectionForToken(input);
+  if (!loaded.ok) return { ok: false, error: loaded.error };
+  const retryToken = await forceRefresh({
+    workspaceId: input.workspaceId,
+    hubspotConnectionId: loaded.row.id,
+  });
   if (!retryToken.ok) return { ok: false, error: retryToken.error };
   return callOnce<T>(input.path, retryToken.accessToken, input.init);
 }

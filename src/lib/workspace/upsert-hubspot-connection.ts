@@ -22,17 +22,44 @@ export type HubspotTokens = {
 export async function upsertHubspotConnection(
   workspaceId: string,
   tokens: HubspotTokens,
-): Promise<void> {
+): Promise<string> {
   const supabase = createSupabaseAdminClient();
   const now = new Date().toISOString();
+  const [existingResult, existingDefaultResult] = await Promise.all([
+    supabase
+      .from("hubspot_connections")
+      .select("id, is_default")
+      .eq("workspace_id", workspaceId)
+      .eq("hub_id", tokens.hubId)
+      .maybeSingle(),
+    supabase
+      .from("hubspot_connections")
+      .select("id")
+      .eq("workspace_id", workspaceId)
+      .eq("is_default", true)
+      .maybeSingle(),
+  ]);
+  if (existingResult.error) {
+    throw new Error(`HubSpot connection lookup failed: ${existingResult.error.message}`);
+  }
+  if (existingDefaultResult.error) {
+    throw new Error(
+      `HubSpot default connection lookup failed: ${existingDefaultResult.error.message}`,
+    );
+  }
+  const existing = existingResult.data;
+  const existingDefault = existingDefaultResult.data;
+  const isDefault = existing?.is_default ?? !existingDefault;
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("hubspot_connections")
     .upsert(
       {
         workspace_id: workspaceId,
         hub_id: tokens.hubId,
         hub_domain: tokens.hubDomain,
+        display_name: tokens.hubDomain,
+        is_default: isDefault,
         access_token: encrypt(tokens.accessToken),
         refresh_token: encrypt(tokens.refreshToken),
         expires_at: tokens.expiresAt.toISOString(),
@@ -40,7 +67,11 @@ export async function upsertHubspotConnection(
         last_refreshed_at: now,
         revoked_at: null,
       },
-      { onConflict: "workspace_id" },
-    );
+      { onConflict: "workspace_id,hub_id" },
+    )
+    .select("id")
+    .single();
   if (error) throw new Error(`HubSpot connection upsert failed: ${error.message}`);
+  if (!data) throw new Error("HubSpot connection upsert returned no row");
+  return data.id;
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireWorkspaceOwner } from "@/lib/auth/require-workspace-owner";
 import { createState, setCookieHeader } from "@/lib/hubspot/oauth-state";
+import { getHubspotRedirectUri } from "@/lib/hubspot/redirect-uri";
 import { HUBSPOT_REQUIRED_SCOPES } from "@/lib/hubspot/scopes";
 
 const AUTHORIZE_URL = "https://app.hubspot.com/oauth/authorize";
@@ -19,11 +20,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(new URL("/clients?error=forbidden", req.url));
   }
 
-  const { cookieValue, nonce } = createState(workspaceId);
+  const redirectUri = getHubspotRedirectUri(req.nextUrl.origin);
+  const { cookieValue, nonce } = createState(workspaceId, redirectUri);
 
   const params = new URLSearchParams({
     client_id: process.env.HUBSPOT_CLIENT_ID!,
-    redirect_uri: process.env.HUBSPOT_REDIRECT_URI!,
+    redirect_uri: redirectUri,
     scope: HUBSPOT_REQUIRED_SCOPES.join(" "),
     state: nonce,
   });

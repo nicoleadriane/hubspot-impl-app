@@ -33,6 +33,7 @@ type V3RefreshResponse = {
 
 export async function refreshHubspotToken(input: {
   workspaceId: string;
+  hubspotConnectionId: string;
 }): Promise<RefreshResult> {
   const supabase = createSupabaseAdminClient();
 
@@ -40,6 +41,7 @@ export async function refreshHubspotToken(input: {
     .from("hubspot_connections")
     .select("refresh_token, revoked_at")
     .eq("workspace_id", input.workspaceId)
+    .eq("id", input.hubspotConnectionId)
     .maybeSingle();
   if (selectErr) {
     return { ok: false, reason: "network_error", message: selectErr.message };
@@ -85,7 +87,8 @@ export async function refreshHubspotToken(input: {
       await supabase
         .from("hubspot_connections")
         .update({ revoked_at: new Date().toISOString() })
-        .eq("workspace_id", input.workspaceId);
+        .eq("workspace_id", input.workspaceId)
+        .eq("id", input.hubspotConnectionId);
       return { ok: false, reason: "invalid_grant" };
     }
 
@@ -113,7 +116,8 @@ export async function refreshHubspotToken(input: {
   const { error: updateErr } = await supabase
     .from("hubspot_connections")
     .update(updates)
-    .eq("workspace_id", input.workspaceId);
+    .eq("workspace_id", input.workspaceId)
+    .eq("id", input.hubspotConnectionId);
   if (updateErr) {
     return { ok: false, reason: "network_error", message: updateErr.message };
   }

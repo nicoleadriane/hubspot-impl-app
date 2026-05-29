@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 // Signed cookie carrying the workspace id + CSRF nonce between /authorize and /callback.
 // Format: base64url(JSON payload) + "." + base64url(HMAC-SHA256(payloadB64, OAUTH_STATE_SECRET))
-// Payload: { workspaceId, nonce, exp }
+// Payload: { workspaceId, nonce, redirectUri, exp }
 
 const COOKIE_TTL_SECONDS = 600;
 export const STATE_COOKIE_NAME = "hs_oauth_state";
@@ -10,6 +10,7 @@ export const STATE_COOKIE_NAME = "hs_oauth_state";
 type StatePayload = {
   workspaceId: string;
   nonce: string;
+  redirectUri: string;
   exp: number;
 };
 
@@ -27,11 +28,15 @@ function sign(payloadB64: string): string {
   return createHmac("sha256", getSecret()).update(payloadB64).digest("base64url");
 }
 
-export function createState(workspaceId: string): { cookieValue: string; nonce: string } {
+export function createState(
+  workspaceId: string,
+  redirectUri: string,
+): { cookieValue: string; nonce: string } {
   const nonce = randomBytes(16).toString("base64url");
   const payload: StatePayload = {
     workspaceId,
     nonce,
+    redirectUri,
     exp: Math.floor(Date.now() / 1000) + COOKIE_TTL_SECONDS,
   };
   const payloadB64 = Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -41,7 +46,7 @@ export function createState(workspaceId: string): { cookieValue: string; nonce: 
 export function verifyState(
   cookieValue: string,
   expectedNonce: string,
-): { workspaceId: string } | null {
+): { workspaceId: string; redirectUri: string } | null {
   const [payloadB64, sig] = cookieValue.split(".");
   if (!payloadB64 || !sig) return null;
 
@@ -64,7 +69,9 @@ export function verifyState(
   if (nonceBuf.length !== expectedNonceBuf.length) return null;
   if (!timingSafeEqual(nonceBuf, expectedNonceBuf)) return null;
 
-  return { workspaceId: payload.workspaceId };
+  if (!payload.redirectUri) return null;
+
+  return { workspaceId: payload.workspaceId, redirectUri: payload.redirectUri };
 }
 
 function secureAttr(): string {

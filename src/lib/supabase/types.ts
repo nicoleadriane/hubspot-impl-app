@@ -171,10 +171,12 @@ export type Database = {
         Row: {
           access_token: string
           created_at: string
+          display_name: string | null
           expires_at: string
           hub_domain: string | null
           hub_id: string
           id: string
+          is_default: boolean
           last_refreshed_at: string
           refresh_token: string
           revoked_at: string | null
@@ -184,10 +186,12 @@ export type Database = {
         Insert: {
           access_token: string
           created_at?: string
+          display_name?: string | null
           expires_at: string
           hub_domain?: string | null
           hub_id: string
           id?: string
+          is_default?: boolean
           last_refreshed_at?: string
           refresh_token: string
           revoked_at?: string | null
@@ -197,10 +201,12 @@ export type Database = {
         Update: {
           access_token?: string
           created_at?: string
+          display_name?: string | null
           expires_at?: string
           hub_domain?: string | null
           hub_id?: string
           id?: string
+          is_default?: boolean
           last_refreshed_at?: string
           refresh_token?: string
           revoked_at?: string | null
@@ -211,7 +217,7 @@ export type Database = {
           {
             foreignKeyName: "hubspot_connections_workspace_id_fkey"
             columns: ["workspace_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "workspaces"
             referencedColumns: ["id"]
           },
@@ -223,6 +229,7 @@ export type Database = {
           created_by: string
           default_model: string | null
           description: string | null
+          hubspot_connection_id: string | null
           id: string
           name: string
           preferred_provider: string
@@ -235,6 +242,7 @@ export type Database = {
           created_by: string
           default_model?: string | null
           description?: string | null
+          hubspot_connection_id?: string | null
           id?: string
           name: string
           preferred_provider?: string
@@ -247,6 +255,7 @@ export type Database = {
           created_by?: string
           default_model?: string | null
           description?: string | null
+          hubspot_connection_id?: string | null
           id?: string
           name?: string
           preferred_provider?: string
@@ -260,6 +269,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "initiatives_hubspot_connection_id_fkey"
+            columns: ["hubspot_connection_id"]
+            isOneToOne: false
+            referencedRelation: "hubspot_connections"
             referencedColumns: ["id"]
           },
           {

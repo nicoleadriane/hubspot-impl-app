@@ -158,6 +158,7 @@ export async function execute(rawInput: unknown, ctx: ToolContext): Promise<Tool
   const body = toHubspotBody(parsed);
   const result = await hubspotFetch<{ name: string; label: string }>({
     workspaceId: ctx.workspaceId,
+    hubspotConnectionId: ctx.hubspotConnectionId,
     path: `/crm/v3/properties/${parsed.object_type}`,
     init: {
       method: "POST",

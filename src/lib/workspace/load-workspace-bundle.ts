@@ -1,7 +1,7 @@
 import { requireWorkspaceMember } from "@/lib/auth/require-workspace-member";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { listFiles } from "@/lib/workspace-files/list-files";
+import { listHubspotPortals, type HubspotPortal } from "./hubspot-portals";
 import type { WorkspaceFileWithInitiative } from "@/lib/workspace-files/types";
 import type { Database } from "@/lib/supabase/types";
 import type { AuthUser } from "@/lib/auth/require-user";
@@ -34,6 +34,7 @@ export type Workspace = Database["public"]["Tables"]["workspaces"]["Row"];
 export type Client = Database["public"]["Tables"]["clients"]["Row"];
 
 export type ActiveHubspotConnection = {
+  id: string;
   hub_id: string;
   hub_domain: string | null;
 };
@@ -42,6 +43,7 @@ export type WorkspaceBundle = {
   workspace: Workspace;
   client: Client | null;
   hubspot: ActiveHubspotConnection | null;
+  hubspotPortals: HubspotPortal[];
   files: WorkspaceFileWithInitiative[];
 };
 
@@ -66,37 +68,32 @@ export async function loadWorkspaceBundle({
   }
 
   const supabase = await createSupabaseServerClient();
-  const admin = createSupabaseAdminClient();
-
-  const [clientResult, hubspotResult, filesResult] = await Promise.all([
+  const [clientResult, hubspotPortalsResult, filesResult] = await Promise.all([
     supabase
       .from("clients")
       .select("*")
       .eq("id", access.workspace.client_id)
       .maybeSingle(),
-    admin
-      .from("hubspot_connections")
-      .select("hub_id, hub_domain, revoked_at")
-      .eq("workspace_id", workspaceId)
-      .maybeSingle(),
+    listHubspotPortals(workspaceId),
     listFiles({ workspaceId }),
   ]);
 
   if (clientResult.error) {
     console.error("[workspace-bundle] client load:", clientResult.error.message);
   }
-  if (hubspotResult.error) {
-    console.error("[workspace-bundle] hubspot load:", hubspotResult.error.message);
-  }
   if (!filesResult.ok) {
     console.error("[workspace-bundle] files load:", filesResult.error);
   }
 
-  const hubspotRaw = hubspotResult.data;
-  const hubspot: ActiveHubspotConnection | null =
-    hubspotRaw && !hubspotRaw.revoked_at
-      ? { hub_id: hubspotRaw.hub_id, hub_domain: hubspotRaw.hub_domain }
-      : null;
+  const activePortals = hubspotPortalsResult.filter((portal) => !portal.revokedAt);
+  const defaultPortal = activePortals.find((portal) => portal.isDefault) ?? activePortals[0] ?? null;
+  const hubspot: ActiveHubspotConnection | null = defaultPortal
+    ? {
+        id: defaultPortal.id,
+        hub_id: defaultPortal.hubId,
+        hub_domain: defaultPortal.hubDomain,
+      }
+    : null;
 
   return {
     ok: true,
@@ -105,6 +102,7 @@ export async function loadWorkspaceBundle({
       workspace: access.workspace,
       client: clientResult.data ?? null,
       hubspot,
+      hubspotPortals: hubspotPortalsResult,
       files: filesResult.ok ? filesResult.data : [],
     },
   };

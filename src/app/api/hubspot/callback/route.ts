@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
 
   let tokens;
   try {
-    tokens = await exchangeCode(code);
+    tokens = await exchangeCode(code, verified.redirectUri);
   } catch (err) {
     console.error("HubSpot token exchange failed:", err);
     return redirectError(req, "invalid_grant");

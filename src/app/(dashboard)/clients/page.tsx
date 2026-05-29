@@ -2,11 +2,10 @@ import Link from "next/link";
 import { Panel } from "@/components/ui/panel";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
-  getHubspotConnectionStatusMap,
-  type HubspotConnectionStatus,
-} from "@/lib/workspace/get-hubspot-connection-status";
+  getHubspotPortalSummaryMap,
+  type HubspotPortalSummary,
+} from "@/lib/workspace/hubspot-portals";
 import { NewClientForm } from "./_components/new-client-form";
-import { ConnectHubspotButton } from "./_components/connect-hubspot-button";
 import { DeleteClientButton } from "./_components/delete-client-button";
 
 type ClientRow = {
@@ -14,7 +13,7 @@ type ClientRow = {
   name: string;
   created_at: string;
   workspace_id: string | null;
-  connectionStatus: HubspotConnectionStatus;
+  portalSummary: HubspotPortalSummary;
 };
 
 async function loadClients(): Promise<{ data: ClientRow[] | null; error: string | null }> {
@@ -47,7 +46,7 @@ async function loadClients(): Promise<{ data: ClientRow[] | null; error: string 
   for (const w of workspacesData ?? []) workspaceByClient.set(w.client_id, w.id);
 
   const workspaceIds = Array.from(workspaceByClient.values());
-  const statusMap = await getHubspotConnectionStatusMap(workspaceIds);
+  const portalSummaryMap = await getHubspotPortalSummaryMap(workspaceIds);
 
   const rows: ClientRow[] = clientsData.map((c) => {
     const workspace_id = workspaceByClient.get(c.id) ?? null;
@@ -56,9 +55,9 @@ async function loadClients(): Promise<{ data: ClientRow[] | null; error: string 
       name: c.name,
       created_at: c.created_at,
       workspace_id,
-      connectionStatus: workspace_id
-        ? statusMap.get(workspace_id) ?? { state: "disconnected" }
-        : { state: "disconnected" },
+      portalSummary: workspace_id
+        ? portalSummaryMap.get(workspace_id) ?? { total: 0, active: 0, defaultLabel: null }
+        : { total: 0, active: 0, defaultLabel: null },
     };
   });
 
@@ -107,7 +106,11 @@ export default async function ClientsPage({
       )}
 
       <p className="text-text-disabled mb-2">
-        {error ? "Connection issue" : data?.length ? `${data.length} client(s)` : "No clients yet."}
+        {error
+          ? "Problema de conexão"
+          : data?.length
+            ? `${data.length} cliente${data.length === 1 ? "" : "s"}`
+            : "Nenhum cliente ainda."}
       </p>
 
       {error && (
@@ -120,8 +123,8 @@ export default async function ClientsPage({
         <thead className="bg-surface">
           <tr>
             <Th>Name</Th>
-            <Th>HubSpot</Th>
-            <Th>Created</Th>
+            <Th>Portais HubSpot</Th>
+            <Th>Criado em</Th>
             <Th>Ações</Th>
           </tr>
         </thead>
@@ -139,13 +142,37 @@ export default async function ClientsPage({
                   )}
                 </Td>
                 <Td>
-                  <ConnectHubspotButton
-                    workspaceId={c.workspace_id}
-                    status={c.connectionStatus}
-                  />
+                  {c.portalSummary.total === 0 ? (
+                    <span className="text-text-disabled">nenhum portal conectado</span>
+                  ) : (
+                    <span>
+                      <strong>{c.portalSummary.active}</strong> ativo
+                      {c.portalSummary.active === 1 ? "" : "s"}
+                      {c.portalSummary.total !== c.portalSummary.active && (
+                        <span className="text-text-disabled">
+                          {" "}
+                          de {c.portalSummary.total}
+                        </span>
+                      )}
+                      {c.portalSummary.defaultLabel && (
+                        <span className="text-text-disabled">
+                          {" "}
+                          · padrão: {c.portalSummary.defaultLabel}
+                        </span>
+                      )}
+                    </span>
+                  )}
                 </Td>
                 <Td>{new Date(c.created_at).toLocaleDateString("pt-BR")}</Td>
                 <Td>
+                  {c.workspace_id && (
+                    <Link
+                      href={`/workspace/${c.workspace_id}`}
+                      className="text-accent underline mr-3"
+                    >
+                      abrir cliente
+                    </Link>
+                  )}
                   <DeleteClientButton clientId={c.id} clientName={c.name} />
                 </Td>
               </tr>

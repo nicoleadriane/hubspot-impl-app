@@ -23,13 +23,13 @@ export function NewClientForm() {
       <input
         type="text"
         name="name"
-        placeholder="Client name"
+        placeholder="Nome do cliente"
         required
         disabled={pending}
         className="flex-1 min-w-[180px]"
       />
       <Button type="submit" disabled={pending}>
-        {pending ? "Adding…" : "+ Add client"}
+        {pending ? "Adicionando..." : "+ Adicionar cliente"}
       </Button>
       {state.error && (
         <span className="text-warning text-[11px] basis-full">

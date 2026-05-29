@@ -45,6 +45,7 @@ export default async function WorkspacePage({
   if (!bundleResult.ok) notFound();
   const { user, bundle } = bundleResult;
   const { workspace, client } = bundle;
+  const hubspotPortals = bundle.hubspotPortals;
   const isOwner = workspace.created_by === user.id;
 
   // Workspace home keeps using getHubspotConnectionStatus for the rich
@@ -120,6 +121,7 @@ export default async function WorkspacePage({
     )
     .slice(0, 10);
   const initiativeCount = initiatives.length;
+  const portalById = new Map(hubspotPortals.map((portal) => [portal.id, portal]));
 
   return (
     <div className="space-y-4 w-full">
@@ -128,9 +130,87 @@ export default async function WorkspacePage({
           Workspace ID: <span className="font-mono">{workspace.id}</span>
         </div>
         <div className="flex items-center gap-2 text-[12px]">
-          <span className="font-bold">HubSpot:</span>
-          <ConnectHubspotButton workspaceId={workspace.id} status={hubspotStatus} />
+          <span className="font-bold">Portal padrão:</span>
+          <ConnectHubspotButton
+            workspaceId={workspace.id}
+            status={hubspotStatus}
+            connectedActionLabel="[adicionar portal]"
+            connectedActionTitle="Conectar outro portal HubSpot a este workspace"
+          />
         </div>
+      </Panel>
+
+      <Panel title="Portais HubSpot">
+        <div className="flex items-start justify-between gap-3 mb-3">
+          <p className="text-text-disabled text-[11px]">
+            Cada portal conectado é um ambiente HubSpot deste cliente:
+            produção, sandbox, teste ou legado. As próximas iniciativas usam o
+            portal padrão.
+          </p>
+          <ConnectHubspotButton
+            workspaceId={workspace.id}
+            status={hubspotStatus}
+            connectedActionLabel="[adicionar portal]"
+            connectedActionTitle="Conectar outro portal HubSpot a este workspace"
+          />
+        </div>
+
+        {hubspotPortals.length === 0 ? (
+          <p className="text-text-disabled text-[12px]">
+            Nenhum portal HubSpot conectado ainda.
+          </p>
+        ) : (
+          <table className="w-full border border-border-darker">
+            <thead className="bg-surface">
+              <tr>
+                <Th>Portal</Th>
+                <Th className="w-28">Hub ID</Th>
+                <Th className="w-28">Status</Th>
+                <Th className="w-36">Atualizado</Th>
+                <Th className="w-28"> </Th>
+              </tr>
+            </thead>
+            <tbody>
+              {hubspotPortals.map((portal) => (
+                <tr key={portal.id} className="border-t border-border-dark">
+                  <Td>
+                    <span className="font-semibold text-[12px]">
+                      {portal.displayName ?? portal.hubDomain ?? `Hub ID ${portal.hubId}`}
+                    </span>
+                    {portal.isDefault && (
+                      <span className="ml-2 px-1 border border-border-darker bg-surface-raised text-[10px]">
+                        padrão
+                      </span>
+                    )}
+                  </Td>
+                  <Td className="font-mono text-[11px]">{portal.hubId}</Td>
+                  <Td>
+                    {portal.revokedAt ? (
+                      <span className="text-warning">revogado</span>
+                    ) : (
+                      <span>conectado</span>
+                    )}
+                  </Td>
+                  <Td className="text-text-disabled">
+                    {new Date(portal.lastRefreshedAt).toLocaleString("pt-BR")}
+                  </Td>
+                  <Td>
+                    {!portal.revokedAt && (
+                      <a
+                        href={`https://app.hubspot.com/contacts/${portal.hubId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-accent underline font-semibold"
+                      >
+                        abrir portal HubSpot
+                      </a>
+                    )}
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </Panel>
 
       <Panel title="Iniciativas">
@@ -138,24 +218,36 @@ export default async function WorkspacePage({
           <p className="text-text-disabled text-[11px]">
             {initiativeCount === 0
               ? "Cada iniciativa agrupa um trabalho do cliente — pode ser uma reunião, uma implementação grande, ou uma tarefa única."
-              : `${initiativeCount} iniciativa${initiativeCount === 1 ? "" : "s"} neste workspace.`}
+              : `${initiativeCount} iniciativa${initiativeCount === 1 ? "" : "s"} neste cliente.`}
           </p>
-          <Link
-            href={`/workspace/${workspace.id}/initiatives/new`}
-            className="text-[11px] text-accent underline"
-          >
-            + Nova iniciativa
-          </Link>
+          {hubspotPortals.some((portal) => !portal.revokedAt) ? (
+            <Link
+              href={`/workspace/${workspace.id}/initiatives/new`}
+              className="text-[11px] text-accent underline"
+            >
+              + Nova iniciativa
+            </Link>
+          ) : (
+            <span className="text-[11px] text-text-disabled">
+              conecte um portal para criar iniciativa
+            </span>
+          )}
         </div>
         {initiativeCount === 0 ? (
           <div className="text-[12px] text-text-disabled border border-border-dark bg-surface-raised p-3">
             <p className="mb-2">Nenhuma iniciativa ainda.</p>
-            <p>
-              Crie a primeira iniciativa pra começar — pode ser uma reunião
-              com o cliente, um projeto de implementação, ou uma tarefa
-              avulsa. Cada iniciativa carrega seus próprios arquivos
-              (entradas, investigação, entregas) e tasks (conversas com o Claude).
-            </p>
+            {hubspotPortals.some((portal) => !portal.revokedAt) ? (
+              <p>
+                Crie a primeira iniciativa para começar. Cada iniciativa carrega
+                seus próprios arquivos (entradas, investigação, entregas) e
+                entregas/chats com o Claude.
+              </p>
+            ) : (
+              <p>
+                Este cliente ainda não tem portal HubSpot conectado. Conecte o
+                portal de produção ou sandbox antes de criar iniciativas.
+              </p>
+            )}
           </div>
         ) : (
           <table className="w-full border border-border-darker">
@@ -163,6 +255,7 @@ export default async function WorkspacePage({
               <tr>
                 <Th className="w-32">Status</Th>
                 <Th>Nome</Th>
+                <Th className="w-44">Portal</Th>
                 <Th className="w-20">Tasks</Th>
                 <Th className="w-24">Custo</Th>
                 <Th className="w-32">Atualizada em</Th>
@@ -181,6 +274,14 @@ export default async function WorkspacePage({
                     >
                       {i.name}
                     </Link>
+                  </Td>
+                  <Td className="font-mono text-[11px] text-text-disabled">
+                    {i.hubspot_connection_id
+                      ? (portalById.get(i.hubspot_connection_id)?.displayName ??
+                        portalById.get(i.hubspot_connection_id)?.hubDomain ??
+                        portalById.get(i.hubspot_connection_id)?.hubId ??
+                        "portal removido")
+                      : "sem portal"}
                   </Td>
                   <Td className="text-text-disabled text-center">
                     {tasksByInitiative.get(i.id)?.length ?? 0}
