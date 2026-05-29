@@ -5,6 +5,7 @@ import { formatCost } from "@/lib/format/cost";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadWorkspaceBundle } from "@/lib/workspace/load-workspace-bundle";
 import { getHubspotConnectionStatus } from "@/lib/workspace/get-hubspot-connection-status";
+import { HUBSPOT_PORTAL_TYPE_LABELS } from "@/lib/workspace/hubspot-portals";
 import { listInitiatives } from "@/lib/initiatives/list-initiatives";
 import { ConnectHubspotButton } from "../../clients/_components/connect-hubspot-button";
 import { UploadContextForm } from "./_components/upload-context-form";
@@ -164,6 +165,7 @@ export default async function WorkspacePage({
             <thead className="bg-surface">
               <tr>
                 <Th>Portal</Th>
+                <Th className="w-32">Tipo</Th>
                 <Th className="w-28">Hub ID</Th>
                 <Th className="w-28">Status</Th>
                 <Th className="w-36">Atualizado</Th>
@@ -182,6 +184,12 @@ export default async function WorkspacePage({
                         padrão
                       </span>
                     )}
+                  </Td>
+                  <Td>
+                    <span className="px-1 border border-border-darker bg-surface-raised text-[10px]">
+                      {HUBSPOT_PORTAL_TYPE_LABELS[portal.portalType] ??
+                        portal.portalType}
+                    </span>
                   </Td>
                   <Td className="font-mono text-[11px]">{portal.hubId}</Td>
                   <Td>
