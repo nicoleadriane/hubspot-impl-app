@@ -2,6 +2,11 @@ import * as readWorkspaceFile from "./read-workspace-file";
 import * as searchHubspotObjects from "./search-hubspot-objects";
 import * as getHubspotObject from "./get-hubspot-object";
 import * as listHubspotProperties from "./list-hubspot-properties";
+import * as listHubspotOwners from "./list-hubspot-owners";
+import * as searchHubspotLists from "./search-hubspot-lists";
+import * as getHubspotList from "./get-hubspot-list";
+import * as listHubspotWorkflows from "./list-hubspot-workflows";
+import * as getHubspotWorkflow from "./get-hubspot-workflow";
 import * as updateClientContext from "./update-client-context";
 import * as createHubspotObject from "./create-hubspot-object";
 import * as updateHubspotObject from "./update-hubspot-object";
@@ -32,6 +37,11 @@ const SOURCES: Array<{
   searchHubspotObjects,
   getHubspotObject,
   listHubspotProperties,
+  listHubspotOwners,
+  searchHubspotLists,
+  getHubspotList,
+  listHubspotWorkflows,
+  getHubspotWorkflow,
   updateClientContext,
   createHubspotObject,
   updateHubspotObject,
