@@ -1,16 +1,19 @@
-# Roadmap: seguranca agentic e AWS Bedrock
+# Roadmap: multiportal, seguranca agentic e providers de IA
 
 Criado em: 2026-05-28
+Atualizado em: 2026-05-29
 
-Este roadmap define a ordem recomendada para endurecer a seguranca do agente antes de adicionar AWS Bedrock como provider paralelo. A premissa e simples: trocar o provedor do modelo melhora governanca de infraestrutura e residencia de dados, mas nao reduz sozinho os riscos agentic do app. O app ainda precisa controlar tool use, memoria, contexto, auditoria e acoes de alto impacto no HubSpot.
+Este roadmap define a ordem recomendada para evoluir o app de um workspace com um portal HubSpot principal para um SaaS multiportal, depois endurecer a seguranca do agente e, por fim, adicionar providers como AWS Bedrock e Vertex AI. A premissa e simples: antes de proteger e trocar providers, o modelo de tenancy precisa refletir o produto real. Trocar o provedor do modelo melhora governanca de infraestrutura e residencia de dados, mas nao reduz sozinho os riscos agentic do app. O app ainda precisa controlar tool use, memoria, contexto, auditoria e acoes de alto impacto no HubSpot.
 
 ## Objetivos
 
 - Reduzir blast radius das tools do agente.
+- Suportar multiplos portais HubSpot dentro de um workspace.
+- Separar claramente o cliente SaaS, o workspace, o portal HubSpot do cliente final, as iniciativas e as tasks.
 - Separar acoes automaticas de acoes que exigem aprovacao humana.
 - Melhorar rastreabilidade de tool calls, arquivos, contexto e mudancas no HubSpot.
-- Preparar a arquitetura para adicionar Bedrock sem substituir Anthropic direto de uma vez.
-- Permitir escolha explicita de provider, modelo, regiao e politica de dados por workspace/iniciativa.
+- Preparar a arquitetura para adicionar Bedrock e Vertex AI sem substituir Anthropic direto de uma vez.
+- Permitir escolha explicita de provider, modelo, regiao e politica de dados por workspace, com heranca para portais, iniciativas e tasks.
 
 ## Principios
 
@@ -19,6 +22,36 @@ Este roadmap define a ordem recomendada para endurecer a seguranca do agente ant
 - Aprovacao humana deve existir para acoes de alto impacto, nao para operacoes locais de baixo risco.
 - Memoria permanente do cliente precisa de origem, versao e possibilidade de rollback.
 - Toda acao do agente deve ser explicavel depois: quem pediu, qual modelo decidiu, qual tool executou e qual foi o resultado.
+- Configuracoes de provider/modelo devem ser politicas do workspace do cliente SaaS, nao uma decisao global unica do app.
+
+## Fase 0: modelo SaaS multiportal
+
+Objetivo: alinhar o modelo do produto antes das mudancas de seguranca e providers.
+
+Modelo alvo:
+
+- O cliente SaaS compra acesso ao app.
+- Cada cliente SaaS possui um workspace.
+- Cada workspace pode conectar varios portais HubSpot.
+- Cada portal HubSpot representa um cliente final do cliente SaaS.
+- Cada portal HubSpot possui iniciativas.
+- Cada iniciativa possui tasks/chats, arquivos, discovery, outputs, dados de teste e entregaveis.
+
+Entregas:
+
+- Remover a premissa de uma unica `hubspot_connection` por workspace.
+- Introduzir uma entidade explicita para portal HubSpot conectado ao workspace.
+- Mover iniciativas para baixo do portal HubSpot, mantendo `workspace_id` como campo denormalizado quando necessario para RLS e queries.
+- Ajustar OAuth para conectar, listar, trocar e remover portais dentro de um workspace.
+- Atualizar navegacao: workspace -> portais HubSpot -> iniciativas -> chats/files.
+- Ajustar contexto do cliente para existir no nivel correto:
+  - contexto do workspace: informacoes do cliente SaaS e preferencias globais;
+  - contexto do portal: informacoes do cliente final e do portal HubSpot;
+  - contexto da iniciativa: discovery, decisoes e entregaveis da implementacao.
+- Atualizar auditoria e usage para incluir o portal HubSpot afetado.
+- Criar migracao cuidadosa para dados existentes, tratando o portal atual como portal padrao do workspace.
+
+Prioridade: maxima. Esta fase vem antes da seguranca agentic porque as politicas de seguranca, contexto, auditoria e providers precisam saber qual portal HubSpot esta sendo afetado.
 
 ## Fase 1: mapa de risco das tools
 
@@ -118,13 +151,28 @@ Entregas:
 
 Prioridade: media/alta.
 
-## Fase 6: politica de dados e residencia
+## Fase 6: politica de providers, dados e residencia
 
-Objetivo: deixar claro onde dados podem ser processados.
+Objetivo: deixar claro onde dados podem ser processados e permitir que cada cliente SaaS escolha o provider de IA para seu workspace.
 
 Entregas:
 
-- Configuracao por workspace para provider, regiao e residencia de dados.
+- Configuracao por workspace para provider, modelo padrao, regiao e residencia de dados.
+- Suporte a providers planejados:
+  - Anthropic direto;
+  - AWS Bedrock;
+  - Vertex AI.
+- Heranca de configuracao:
+  - workspace define o padrao;
+  - portal HubSpot pode sobrescrever se necessario;
+  - iniciativa herda do portal/workspace;
+  - task/chat pode sobrescrever o modelo dentro dos providers permitidos.
+- Guardrails por workspace:
+  - quais providers sao permitidos;
+  - quais regioes sao permitidas;
+  - se dados podem sair do Brasil;
+  - se cross-region inference e permitido;
+  - se modelos nao-Claude sao permitidos para agentes com tools.
 - Exibir informacoes como:
   - provider ativo;
   - regiao;
@@ -137,13 +185,13 @@ Entregas:
 
 Prioridade: media.
 
-## Fase 7: ADR tecnico do Bedrock
+## Fase 7: ADR tecnico de providers
 
-Objetivo: documentar a decisao antes de implementar.
+Objetivo: documentar a decisao antes de implementar Bedrock ou Vertex AI.
 
 Entregas:
 
-- Criar ADR para adicionar AWS Bedrock como provider.
+- Criar ADR para adicionar providers externos como Bedrock e Vertex AI.
 - Decidir primeira regiao, provavelmente us-east-1 ou us-west-2 para maior disponibilidade de modelos.
 - Decidir primeiro modelo: Claude via Bedrock.
 - Documentar limitacoes:
@@ -154,6 +202,8 @@ Entregas:
   - tool calling;
   - custos;
   - residencia de dados.
+- Definir se Vertex AI entra na mesma fase ou em uma fase posterior.
+- Definir se a escolha do provider sera habilitada por plano, feature flag ou configuracao manual por workspace.
 
 Prioridade: media.
 
@@ -194,13 +244,14 @@ Entregas:
 
 Prioridade: media.
 
-## Fase 10: modelos nao-Claude
+## Fase 10: modelos nao-Claude e providers alternativos
 
-Objetivo: avaliar outros modelos somente depois que Claude via Bedrock estiver estavel.
+Objetivo: avaliar outros modelos e providers somente depois que Claude via Bedrock estiver estavel.
 
 Entregas:
 
 - Testar modelos como Amazon Nova, Llama ou Mistral conforme disponibilidade.
+- Avaliar Vertex AI como provider paralelo, com Gemini e/ou Claude via Vertex se fizer sentido comercial e tecnico.
 - Criar matriz de capacidades por modelo:
   - tool use;
   - imagem;
@@ -214,17 +265,18 @@ Prioridade: baixa por enquanto.
 
 ## Ordem recomendada
 
-1. Mapa de risco das tools.
-2. Auditoria de tool calls.
-3. Approval gates para acoes HubSpot.
-4. Contexto do cliente versionado e com origem.
-5. Protecao contra prompt injection.
-6. Politica de dados e residencia.
-7. ADR do Bedrock.
-8. Bedrock com Claude como provider paralelo.
-9. Piloto por workspace.
-10. Modelos nao-Claude.
+1. Modelo SaaS multiportal.
+2. Mapa de risco das tools.
+3. Auditoria de tool calls.
+4. Approval gates para acoes HubSpot.
+5. Contexto do cliente versionado e com origem.
+6. Protecao contra prompt injection.
+7. Politica de providers, dados e residencia.
+8. ADR tecnico de providers.
+9. Bedrock com Claude como provider paralelo.
+10. Piloto por workspace.
+11. Modelos nao-Claude e providers alternativos.
 
 ## Primeiro proximo passo
 
-Implementar a Fase 1: mapa de risco das tools. Essa fase deve produzir uma classificacao em codigo ou configuracao que as proximas fases possam usar para decidir quando uma tool roda direto, quando precisa de revisao e quando deve ser bloqueada.
+Implementar a Fase 0: modelo SaaS multiportal. Essa fase deve produzir um modelo explicito para que cada workspace tenha varios portais HubSpot conectados, e para que iniciativas, contexto, arquivos, tools, auditoria e provider/modelo saibam qual portal estao usando.
