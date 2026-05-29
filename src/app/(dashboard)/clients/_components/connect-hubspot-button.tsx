@@ -3,6 +3,8 @@ import type { HubspotConnectionStatus } from "@/lib/workspace/get-hubspot-connec
 type Props = {
   workspaceId: string | null;
   status: HubspotConnectionStatus;
+  connectedActionLabel?: string;
+  connectedActionTitle?: string;
 };
 
 // PT-BR relative time, server-rendered. Coarse enough to be stable across renders.
@@ -17,7 +19,12 @@ function formatRelative(past: Date, now: Date = new Date()): string {
   return `há ${diffDay} d`;
 }
 
-export function ConnectHubspotButton({ workspaceId, status }: Props) {
+export function ConnectHubspotButton({
+  workspaceId,
+  status,
+  connectedActionLabel = "[reconectar]",
+  connectedActionTitle = "Re-autorizar para atualizar escopos OAuth (necessário se a lista de scopes mudou)",
+}: Props) {
   if (!workspaceId) {
     return <span className="text-text-disabled">—</span>;
   }
@@ -32,9 +39,9 @@ export function ConnectHubspotButton({ workspaceId, status }: Props) {
         <a
           href={authorizeUrl}
           className="text-text-disabled underline text-[10px] ml-1"
-          title="Re-autorizar para atualizar escopos OAuth (necessário se a lista de scopes mudou)"
+          title={connectedActionTitle}
         >
-          [reconectar]
+          {connectedActionLabel}
         </a>
       </span>
     );

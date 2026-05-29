@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireWorkspaceMember } from "@/lib/auth/require-workspace-member";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getDefaultHubspotPortal } from "@/lib/workspace/hubspot-portals";
 
 // =============================================================================
 // Workspace layout — owns the sticky "Open Portal" strip that follows the
@@ -29,18 +29,10 @@ export default async function WorkspaceLayout({
   const access = await requireWorkspaceMember(id);
   if (!access.ok) notFound();
 
-  // Hub id for the portal link. Admin client because hubspot_connections is
-  // service-role only (CONTEXT.md invariant). revoked_at gating mirrors the
-  // Active HubSpot Connection projection in the Workspace Bundle.
-  const admin = createSupabaseAdminClient();
-  const { data: connection } = await admin
-    .from("hubspot_connections")
-    .select("hub_id, hub_domain, revoked_at")
-    .eq("workspace_id", id)
-    .maybeSingle();
-  const portal = connection && !connection.revoked_at
-    ? { hub_id: connection.hub_id, hub_domain: connection.hub_domain }
-    : null;
+  // Default active HubSpot portal for the sticky link. Initiative pages can
+  // still operate against a non-default portal; this strip is a workspace-level
+  // convenience and intentionally uses the default portal.
+  const portal = await getDefaultHubspotPortal(id);
 
   return (
     <div className="space-y-3">
@@ -48,12 +40,12 @@ export default async function WorkspaceLayout({
         <div className="sticky top-0 z-30 bg-surface border border-border-darker px-3 py-1.5 flex items-center justify-between text-[11px] shadow-sm">
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-text-disabled shrink-0">Portal HubSpot:</span>
-            <span className="font-mono truncate" title={portal.hub_domain ?? portal.hub_id}>
-              {portal.hub_domain ?? `Hub ID ${portal.hub_id}`}
+            <span className="font-mono truncate" title={portal.hubDomain ?? portal.hubId}>
+              {portal.hubDomain ?? `Hub ID ${portal.hubId}`}
             </span>
           </div>
           <a
-            href={`https://app.hubspot.com/contacts/${portal.hub_id}`}
+            href={`https://app.hubspot.com/contacts/${portal.hubId}`}
             target="_blank"
             rel="noopener noreferrer"
             className="shrink-0 ml-3 px-2 py-0.5 bg-surface-raised border border-border-darker hover:bg-accent hover:text-accent-text"

@@ -14,10 +14,11 @@ import type Anthropic from "@anthropic-ai/sdk";
 // =============================================================================
 
 // Closed over at catalog-build time. Tools never receive raw tokens, paths,
-// or hub_id — only these three identifiers, which they pass into hubspotFetch
+// or hub_id — only these scoped identifiers, which they pass into hubspotFetch
 // or the workspace-files module by reference.
 export type ToolContext = {
   workspaceId: string;
+  hubspotConnectionId: string | null;
   userId: string;
   taskId: string;
   initiativeId: string;

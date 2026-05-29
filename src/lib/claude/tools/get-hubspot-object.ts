@@ -76,7 +76,7 @@ export async function execute(rawInput: unknown, ctx: ToolContext): Promise<Tool
   const query = qs.toString();
   const path = `/crm/v3/objects/${parsed.object_type}/${encodeURIComponent(parsed.id)}${query ? `?${query}` : ""}`;
 
-  const result = await hubspotFetch<unknown>({ workspaceId: ctx.workspaceId, path });
+  const result = await hubspotFetch<unknown>({ workspaceId: ctx.workspaceId, hubspotConnectionId: ctx.hubspotConnectionId, path });
   if (!result.ok) {
     return { isError: true, content: explainApiError(result.error) };
   }

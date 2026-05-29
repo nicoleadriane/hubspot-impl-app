@@ -136,6 +136,7 @@ export async function execute(rawInput: unknown, ctx: ToolContext): Promise<Tool
     errors?: unknown[];
   }>({
     workspaceId: ctx.workspaceId,
+    hubspotConnectionId: ctx.hubspotConnectionId,
     path: `/crm/v3/objects/${parsed.object_type}/batch/upsert`,
     init: {
       method: "POST",

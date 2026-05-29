@@ -14,6 +14,7 @@ import {
 import { sanitizeAnthropicHistory } from "@/lib/claude/sanitize-history";
 import { buildToolCatalog } from "@/lib/claude/tools";
 import { executeToolUse } from "@/lib/claude/tools/executor";
+import { getHubspotPortalForInitiative } from "@/lib/workspace/hubspot-portals";
 
 // =============================================================================
 // POST /api/tasks/[taskId]/messages
@@ -76,7 +77,7 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
   const [initiativeResp, bundleResult] = await Promise.all([
     supabase
       .from("initiatives")
-      .select("id, name, preferred_provider, default_model")
+      .select("id, name, preferred_provider, default_model, hubspot_connection_id")
       .eq("id", task.initiative_id)
       .maybeSingle(),
     loadWorkspaceBundle({ workspaceId: task.workspace_id }),
@@ -94,6 +95,10 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
     });
   }
   const { user, bundle } = bundleResult;
+  const activePortal = await getHubspotPortalForInitiative({
+    workspaceId: task.workspace_id,
+    hubspotConnectionId: initiative.hubspot_connection_id,
+  });
   const { provider, model } = resolveModel({
     initiative: initiativeResp.data,
     task: { preferred_model: task.preferred_model },
@@ -173,6 +178,7 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
           await executeApprovedToolUse({
             approvedToolUse,
             workspaceId: bundle.workspace.id,
+            hubspotConnectionId: activePortal?.id ?? null,
             userId: user.id,
             taskId: task.id,
             initiativeId: task.initiative_id,
@@ -183,6 +189,7 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
 
         await runChatLoop({
           workspaceId: bundle.workspace.id,
+          hubspotConnectionId: activePortal?.id ?? null,
           userId: user.id,
           taskId: task.id,
           provider,
@@ -191,8 +198,8 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
             workspace: {
               id: bundle.workspace.id,
               clientName: bundle.client?.name ?? bundle.workspace.name,
-              hubDomain: bundle.hubspot?.hub_domain ?? null,
-              hubId: bundle.hubspot?.hub_id ?? null,
+              hubDomain: activePortal?.hubDomain ?? null,
+              hubId: activePortal?.hubId ?? null,
               context: bundle.workspace.context ?? "",
               contextUpdatedAt: bundle.workspace.context_updated_at,
             },
@@ -393,6 +400,7 @@ function extractApprovedToolUse(metadata: Record<string, unknown> | null): Appro
 async function executeApprovedToolUse(input: {
   approvedToolUse: ApprovedToolUse;
   workspaceId: string;
+  hubspotConnectionId: string | null;
   userId: string;
   taskId: string;
   initiativeId: string;
@@ -406,6 +414,7 @@ async function executeApprovedToolUse(input: {
 
   const ctx = {
     workspaceId: input.workspaceId,
+    hubspotConnectionId: input.hubspotConnectionId,
     userId: input.userId,
     taskId: input.taskId,
     initiativeId: input.initiativeId,

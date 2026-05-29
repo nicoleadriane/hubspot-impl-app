@@ -1,5 +1,6 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/auth/require-user";
+import { getDefaultHubspotPortal } from "@/lib/workspace/hubspot-portals";
 import type { Initiative, InitiativeResult } from "./types";
 
 // Creates an Initiative inside a Workspace. RLS at the table level enforces
@@ -10,6 +11,7 @@ export async function createInitiative(input: {
   workspaceId: string;
   name: string;
   description?: string | null;
+  hubspotConnectionId?: string | null;
   preferred_provider?: string;
   default_model?: string | null;
 }): Promise<InitiativeResult<Initiative>> {
@@ -24,8 +26,17 @@ export async function createInitiative(input: {
   }
 
   const supabase = await createSupabaseServerClient();
+  const defaultPortal =
+    input.hubspotConnectionId === undefined
+      ? await getDefaultHubspotPortal(input.workspaceId)
+      : null;
+  const hubspotConnectionId =
+    input.hubspotConnectionId === undefined
+      ? defaultPortal?.id ?? null
+      : input.hubspotConnectionId;
   const insertRow: {
     workspace_id: string;
+    hubspot_connection_id: string | null;
     name: string;
     description: string | null;
     created_by: string;
@@ -33,6 +44,7 @@ export async function createInitiative(input: {
     default_model?: string | null;
   } = {
     workspace_id: input.workspaceId,
+    hubspot_connection_id: hubspotConnectionId,
     name: trimmedName,
     description: input.description?.trim() || null,
     created_by: userResult.user.id,

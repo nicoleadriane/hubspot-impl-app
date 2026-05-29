@@ -195,8 +195,8 @@ export function buildSystemPrompt(
 function buildWorkspaceBlock(input: BuildSystemPromptInput): string {
   const { workspace, files } = input;
   const portalLine = workspace.hubDomain
-    ? `**Portal HubSpot conectado:** ${workspace.hubDomain} (Hub ID ${workspace.hubId ?? "—"})`
-    : `**Portal HubSpot:** não conectado`;
+    ? `**Portal HubSpot ativo nesta task:** ${workspace.hubDomain} (Hub ID ${workspace.hubId ?? "—"})`
+    : `**Portal HubSpot ativo nesta task:** não conectado`;
 
   const contextUpdatedLine = workspace.contextUpdatedAt
     ? `(última atualização: ${workspace.contextUpdatedAt})`

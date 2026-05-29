@@ -1,4 +1,5 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { listHubspotPortals } from "./hubspot-portals";
 
 export type HubspotConnectionStatus =
   | { state: "disconnected" }
@@ -11,27 +12,23 @@ export type HubspotConnectionStatus =
 export async function getHubspotConnectionStatus(
   workspaceId: string,
 ): Promise<HubspotConnectionStatus> {
-  const supabase = createSupabaseAdminClient();
-  const { data, error } = await supabase
-    .from("hubspot_connections")
-    .select("hub_id, hub_domain, last_refreshed_at, revoked_at")
-    .eq("workspace_id", workspaceId)
-    .maybeSingle();
-  if (error) throw new Error(`HubSpot connection status lookup failed: ${error.message}`);
+  const portals = await listHubspotPortals(workspaceId);
+  const data =
+    portals.find((portal) => portal.isDefault) ?? portals[0] ?? null;
   if (!data) return { state: "disconnected" };
-  if (data.revoked_at) {
+  if (data.revokedAt) {
     return {
       state: "revoked",
-      hubId: data.hub_id,
-      hubDomain: data.hub_domain,
-      revokedAt: new Date(data.revoked_at),
+      hubId: data.hubId,
+      hubDomain: data.hubDomain,
+      revokedAt: new Date(data.revokedAt),
     };
   }
   return {
     state: "connected",
-    hubId: data.hub_id,
-    hubDomain: data.hub_domain,
-    lastRefreshedAt: new Date(data.last_refreshed_at),
+    hubId: data.hubId,
+    hubDomain: data.hubDomain,
+    lastRefreshedAt: new Date(data.lastRefreshedAt),
   };
 }
 
@@ -44,13 +41,18 @@ export async function getHubspotConnectionStatusMap(
   const supabase = createSupabaseAdminClient();
   const { data, error } = await supabase
     .from("hubspot_connections")
-    .select("workspace_id, hub_id, hub_domain, last_refreshed_at, revoked_at")
-    .in("workspace_id", workspaceIds);
+    .select("workspace_id, hub_id, hub_domain, last_refreshed_at, revoked_at, is_default, created_at")
+    .in("workspace_id", workspaceIds)
+    .order("is_default", { ascending: false })
+    .order("created_at", { ascending: true });
   if (error) throw new Error(`HubSpot connection batch lookup failed: ${error.message}`);
 
   const map = new Map<string, HubspotConnectionStatus>();
+  const seen = new Set<string>();
   for (const id of workspaceIds) map.set(id, { state: "disconnected" });
   for (const row of data ?? []) {
+    if (seen.has(row.workspace_id)) continue;
+    seen.add(row.workspace_id);
     if (row.revoked_at) {
       map.set(row.workspace_id, {
         state: "revoked",

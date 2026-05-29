@@ -169,6 +169,7 @@ export async function execute(rawInput: unknown, ctx: ToolContext): Promise<Tool
 
   const result = await hubspotFetch<{ results: Array<{ name: string; label: string }> }>({
     workspaceId: ctx.workspaceId,
+    hubspotConnectionId: ctx.hubspotConnectionId,
     path: `/crm/v3/properties/${parsed.object_type}/batch/create`,
     init: {
       method: "POST",

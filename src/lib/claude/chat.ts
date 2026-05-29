@@ -23,10 +23,11 @@ import type { ChatEvent } from "./chat-events";
 // state. The emit callback can no-op when the stream is closed; the work
 // itself proceeds.
 //
-// Tools are bound to the workspace via buildToolCatalog(ctx). claudeMessageId
-// in ctx is updated each round to point at the assistant message row that
-// emitted the tool_use blocks — used for audit_log.claude_message_id and
-// workspaces.context_updated_by_message_id (update_client_context tool).
+// Tools are bound to the workspace + active HubSpot portal via
+// buildToolCatalog(ctx). claudeMessageId in ctx is updated each round to point
+// at the assistant message row that emitted the tool_use blocks — used for
+// audit_log.claude_message_id and workspaces.context_updated_by_message_id
+// (update_client_context tool).
 //
 // The ChatProvider seam (plan D-PV1) keeps this loop provider-agnostic.
 // AnthropicProvider applies cache markers + injects web_search internally;
@@ -39,6 +40,7 @@ const MAX_TOOL_ROUNDS = 25;
 
 export type RunChatLoopInput = {
   workspaceId: string;
+  hubspotConnectionId: string | null;
   userId: string;
   taskId: string;
   systemPromptInput: BuildSystemPromptInput;
@@ -52,7 +54,7 @@ export type RunChatLoopInput = {
 };
 
 export async function runChatLoop(input: RunChatLoopInput): Promise<void> {
-  const { workspaceId, userId, taskId, systemPromptInput, emit } = input;
+  const { workspaceId, hubspotConnectionId, userId, taskId, systemPromptInput, emit } = input;
   const messages: Anthropic.Messages.MessageParam[] = [...input.initialMessages];
 
   const provider = getProvider(input.provider);
@@ -165,6 +167,7 @@ export async function runChatLoop(input: RunChatLoopInput): Promise<void> {
 
     const ctx = {
       workspaceId,
+      hubspotConnectionId,
       userId,
       taskId,
       initiativeId: input.systemPromptInput.task.initiativeId,

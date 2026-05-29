@@ -65,6 +65,7 @@ export async function execute(rawInput: unknown, ctx: ToolContext): Promise<Tool
 
   const result = await hubspotFetch<unknown>({
     workspaceId: ctx.workspaceId,
+    hubspotConnectionId: ctx.hubspotConnectionId,
     path: `/crm/v3/owners?${qs.toString()}`,
   });
 
