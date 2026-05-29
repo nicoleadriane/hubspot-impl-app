@@ -34,9 +34,18 @@ export async function createInitiative(input: {
     input.hubspotConnectionId === undefined
       ? defaultPortal?.id ?? null
       : input.hubspotConnectionId;
+  if (!hubspotConnectionId) {
+    return {
+      ok: false,
+      error: {
+        kind: "validation",
+        message: "Conecte um portal HubSpot a este cliente antes de criar uma iniciativa.",
+      },
+    };
+  }
   const insertRow: {
     workspace_id: string;
-    hubspot_connection_id: string | null;
+    hubspot_connection_id: string;
     name: string;
     description: string | null;
     created_by: string;

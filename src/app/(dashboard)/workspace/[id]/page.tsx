@@ -130,7 +130,7 @@ export default async function WorkspacePage({
           Workspace ID: <span className="font-mono">{workspace.id}</span>
         </div>
         <div className="flex items-center gap-2 text-[12px]">
-          <span className="font-bold">HubSpot padrão:</span>
+          <span className="font-bold">Portal padrão:</span>
           <ConnectHubspotButton
             workspaceId={workspace.id}
             status={hubspotStatus}
@@ -143,8 +143,9 @@ export default async function WorkspacePage({
       <Panel title="Portais HubSpot">
         <div className="flex items-start justify-between gap-3 mb-3">
           <p className="text-text-disabled text-[11px]">
-            Cada portal conectado representa um cliente final dentro deste
-            workspace. As próximas iniciativas usam o portal padrão.
+            Cada portal conectado é um ambiente HubSpot deste cliente:
+            produção, sandbox, teste ou legado. As próximas iniciativas usam o
+            portal padrão.
           </p>
           <ConnectHubspotButton
             workspaceId={workspace.id}
@@ -217,24 +218,36 @@ export default async function WorkspacePage({
           <p className="text-text-disabled text-[11px]">
             {initiativeCount === 0
               ? "Cada iniciativa agrupa um trabalho do cliente — pode ser uma reunião, uma implementação grande, ou uma tarefa única."
-              : `${initiativeCount} iniciativa${initiativeCount === 1 ? "" : "s"} neste workspace.`}
+              : `${initiativeCount} iniciativa${initiativeCount === 1 ? "" : "s"} neste cliente.`}
           </p>
-          <Link
-            href={`/workspace/${workspace.id}/initiatives/new`}
-            className="text-[11px] text-accent underline"
-          >
-            + Nova iniciativa
-          </Link>
+          {hubspotPortals.some((portal) => !portal.revokedAt) ? (
+            <Link
+              href={`/workspace/${workspace.id}/initiatives/new`}
+              className="text-[11px] text-accent underline"
+            >
+              + Nova iniciativa
+            </Link>
+          ) : (
+            <span className="text-[11px] text-text-disabled">
+              conecte um portal para criar iniciativa
+            </span>
+          )}
         </div>
         {initiativeCount === 0 ? (
           <div className="text-[12px] text-text-disabled border border-border-dark bg-surface-raised p-3">
             <p className="mb-2">Nenhuma iniciativa ainda.</p>
-            <p>
-              Crie a primeira iniciativa pra começar — pode ser uma reunião
-              com o cliente, um projeto de implementação, ou uma tarefa
-              avulsa. Cada iniciativa carrega seus próprios arquivos
-              (entradas, investigação, entregas) e tasks (conversas com o Claude).
-            </p>
+            {hubspotPortals.some((portal) => !portal.revokedAt) ? (
+              <p>
+                Crie a primeira iniciativa para começar. Cada iniciativa carrega
+                seus próprios arquivos (entradas, investigação, entregas) e
+                entregas/chats com o Claude.
+              </p>
+            ) : (
+              <p>
+                Este cliente ainda não tem portal HubSpot conectado. Conecte o
+                portal de produção ou sandbox antes de criar iniciativas.
+              </p>
+            )}
           </div>
         ) : (
           <table className="w-full border border-border-darker">

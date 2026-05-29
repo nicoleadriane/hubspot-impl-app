@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Panel } from "@/components/ui/panel";
 import { requireWorkspaceMember } from "@/lib/auth/require-workspace-member";
+import { listHubspotPortals } from "@/lib/workspace/hubspot-portals";
 import { NewInitiativeForm } from "./_components/new-initiative-form";
 
 type Params = { id: string };
@@ -15,20 +16,34 @@ export default async function NewInitiativePage({
   const access = await requireWorkspaceMember(id);
   if (!access.ok) notFound();
   const { workspace } = access;
+  const portals = await listHubspotPortals(workspace.id);
+  const hasActivePortal = portals.some((portal) => !portal.revokedAt);
 
   return (
     <div className="space-y-4 w-full max-w-2xl">
       <Panel title="Nova iniciativa">
         <p className="text-text-disabled text-[11px] mb-3">
-          Workspace: <strong>{workspace.name}</strong>
+          Cliente: <strong>{workspace.name}</strong>
         </p>
-        <NewInitiativeForm workspaceId={workspace.id} />
+        {hasActivePortal ? (
+          <NewInitiativeForm workspaceId={workspace.id} />
+        ) : (
+          <div className="p-3 border border-warning bg-surface-raised text-[12px]">
+            <p className="font-bold text-warning mb-2">
+              Conecte um portal HubSpot antes de criar uma iniciativa.
+            </p>
+            <p className="text-text-disabled">
+              Toda iniciativa precisa ter um portal de trabalho inicial deste
+              cliente. Volte para o cliente e conecte produção ou sandbox.
+            </p>
+          </div>
+        )}
         <div className="mt-3 pt-3 border-t border-t-border-dark">
           <Link
             href={`/workspace/${workspace.id}`}
             className="text-[11px] text-accent underline"
           >
-            ← Voltar para o workspace
+            ← Voltar para o cliente
           </Link>
         </div>
       </Panel>

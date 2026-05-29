@@ -23,7 +23,7 @@ export function ConnectHubspotButton({
   workspaceId,
   status,
   connectedActionLabel = "[reconectar]",
-  connectedActionTitle = "Re-autorizar para atualizar escopos OAuth (necessário se a lista de scopes mudou)",
+  connectedActionTitle = "Reautorizar para atualizar escopos OAuth, se a lista de scopes mudou",
 }: Props) {
   if (!workspaceId) {
     return <span className="text-text-disabled">—</span>;
@@ -34,7 +34,7 @@ export function ConnectHubspotButton({
   if (status.state === "connected") {
     return (
       <span className="font-mono" title={`Hub ID ${status.hubId}`}>
-        <span aria-hidden>✓</span> {status.hubDomain ?? `Hub ${status.hubId}`}{" "}
+          <span aria-hidden>✓</span> {status.hubDomain ?? `Hub ${status.hubId}`}{" "}
         <span className="text-text-disabled">· verificado {formatRelative(status.lastRefreshedAt)}</span>{" "}
         <a
           href={authorizeUrl}
@@ -54,7 +54,7 @@ export function ConnectHubspotButton({
           <span aria-hidden>⚠</span> Revoked
         </span>{" "}
         <a href={authorizeUrl} className="underline">
-          Reconnect
+          Reconectar
         </a>
       </span>
     );
@@ -65,7 +65,7 @@ export function ConnectHubspotButton({
       href={authorizeUrl}
       className="inline-block px-2 py-0.5 bg-surface-raised border border-border-dark hover:bg-surface"
     >
-      Connect HubSpot
+      Conectar portal HubSpot
     </a>
   );
 }
