@@ -173,7 +173,7 @@ export default async function WorkspacePage({
               {hubspotPortals.map((portal) => (
                 <tr key={portal.id} className="border-t border-border-dark">
                   <Td>
-                    <span className="font-mono">
+                    <span className="font-semibold text-[12px]">
                       {portal.displayName ?? portal.hubDomain ?? `Hub ID ${portal.hubId}`}
                     </span>
                     {portal.isDefault && (
@@ -199,9 +199,9 @@ export default async function WorkspacePage({
                         href={`https://app.hubspot.com/contacts/${portal.hubId}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-accent underline"
+                        className="text-accent underline font-semibold"
                       >
-                        abrir
+                        abrir portal HubSpot
                       </a>
                     )}
                   </Td>

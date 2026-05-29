@@ -40,7 +40,7 @@ export default async function WorkspaceLayout({
         <div className="sticky top-0 z-30 bg-surface border border-border-darker px-3 py-1.5 flex items-center justify-between text-[11px] shadow-sm">
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-text-disabled shrink-0">Portal HubSpot:</span>
-            <span className="font-mono truncate" title={portal.hubDomain ?? portal.hubId}>
+            <span className="font-semibold truncate" title={portal.hubDomain ?? portal.hubId}>
               {portal.hubDomain ?? `Hub ID ${portal.hubId}`}
             </span>
           </div>
@@ -50,7 +50,7 @@ export default async function WorkspaceLayout({
             rel="noopener noreferrer"
             className="shrink-0 ml-3 px-2 py-0.5 bg-surface-raised border border-border-darker hover:bg-accent hover:text-accent-text"
           >
-            Abrir Portal ↗
+            Abrir portal HubSpot ↗
           </a>
         </div>
       )}

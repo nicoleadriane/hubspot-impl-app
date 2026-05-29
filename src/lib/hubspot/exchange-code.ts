@@ -10,12 +10,19 @@ export type HubspotTokenResponse = {
   token_type: "bearer";
 };
 
-export async function exchangeCode(code: string): Promise<HubspotTokenResponse> {
+export async function exchangeCode(
+  code: string,
+  redirectUri = process.env.HUBSPOT_REDIRECT_URI,
+): Promise<HubspotTokenResponse> {
+  if (!redirectUri) {
+    throw new Error("HubSpot redirect URI is not configured.");
+  }
+
   const body = new URLSearchParams({
     grant_type: "authorization_code",
     client_id: process.env.HUBSPOT_CLIENT_ID!,
     client_secret: process.env.HUBSPOT_CLIENT_SECRET!,
-    redirect_uri: process.env.HUBSPOT_REDIRECT_URI!,
+    redirect_uri: redirectUri,
     code,
   });
 
