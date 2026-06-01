@@ -38,6 +38,7 @@ export async function createInitiativeAction(
   const workspaceId = formData.get("workspaceId");
   const name = formData.get("name");
   const description = formData.get("description");
+  const hubspotConnectionId = formData.get("hubspotConnectionId");
   const preferredProvider = formData.get("preferred_provider");
   const defaultModel = formData.get("default_model");
 
@@ -67,6 +68,10 @@ export async function createInitiativeAction(
     workspaceId,
     name,
     description: typeof description === "string" ? description : null,
+    hubspotConnectionId:
+      typeof hubspotConnectionId === "string" && hubspotConnectionId
+        ? hubspotConnectionId
+        : undefined,
     preferred_provider: validation.provider,
     default_model: validation.model ?? undefined,
   });

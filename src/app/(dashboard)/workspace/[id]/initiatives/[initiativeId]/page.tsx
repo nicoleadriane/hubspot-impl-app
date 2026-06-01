@@ -7,6 +7,11 @@ import { pairApprovalsWithMessages } from "@/lib/claude/write-approval-gate";
 import { isInitiativeStatus, type InitiativeStatus } from "@/lib/initiatives/types";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
+  HUBSPOT_PORTAL_TYPE_LABELS,
+  listHubspotPortals,
+  type HubspotPortal,
+} from "@/lib/workspace/hubspot-portals";
+import {
   FILE_CATEGORIES,
   isFileCategory,
   type FileCategory,
@@ -74,7 +79,7 @@ export default async function InitiativeWorkbenchPage({
     : "open";
 
   const supabase = await createSupabaseServerClient();
-  const [tasksResult, filesResult, workspaceFilesResult] = await Promise.all([
+  const [tasksResult, filesResult, workspaceFilesResult, portals] = await Promise.all([
     supabase
       .from("tasks")
       .select("id, title, status, preferred_model, created_at")
@@ -91,12 +96,15 @@ export default async function InitiativeWorkbenchPage({
       .eq("workspace_id", workspaceId)
       .is("initiative_id", null)
       .order("uploaded_at", { ascending: false }),
+    listHubspotPortals(workspaceId),
   ]);
 
   const tasks = tasksResult.data ?? [];
   const files = filesResult.data ?? [];
   const activeTask = tasks.find((task) => task.id === query.chat) ?? tasks[0] ?? null;
   const activeFile = files.find((file) => file.id === query.file) ?? null;
+  const initiativePortal =
+    portals.find((portal) => portal.id === initiative.hubspot_connection_id) ?? null;
   const selectedCategory = activeFile
     ? asCategory(activeFile.category)
     : isFileCategory(query.category ?? "")
@@ -194,6 +202,7 @@ export default async function InitiativeWorkbenchPage({
             initiativeId={initiativeId}
             status={status}
             description={initiative.description}
+            portal={initiativePortal}
             preferredProvider={initiative.preferred_provider}
             defaultModel={initiative.default_model}
           />
@@ -352,6 +361,7 @@ function OverviewPane({
   initiativeId,
   status,
   description,
+  portal,
   preferredProvider,
   defaultModel,
 }: {
@@ -359,6 +369,7 @@ function OverviewPane({
   initiativeId: string;
   status: InitiativeStatus;
   description: string | null;
+  portal: HubspotPortal | null;
   preferredProvider: string;
   defaultModel: string | null;
 }) {
@@ -374,6 +385,21 @@ function OverviewPane({
           arquivos registram entradas, discovery, outputs e dados de teste.
         </p>
       )}
+      <div className="mb-3 grid grid-cols-[96px_1fr] gap-x-2 gap-y-1 border-y border-y-border-dark py-2 text-[11px]">
+        <span className="text-text-disabled">Portal inicial</span>
+        {portal ? (
+          <span>
+            <span className="font-bold">
+              {portal.displayName ?? portal.hubDomain ?? `Hub ID ${portal.hubId}`}
+            </span>{" "}
+            <span className="text-text-disabled">
+              ({HUBSPOT_PORTAL_TYPE_LABELS[portal.portalType] ?? portal.portalType})
+            </span>
+          </span>
+        ) : (
+          <span className="text-warning">portal não encontrado</span>
+        )}
+      </div>
       <InitiativeActions
         workspaceId={workspaceId}
         initiativeId={initiativeId}

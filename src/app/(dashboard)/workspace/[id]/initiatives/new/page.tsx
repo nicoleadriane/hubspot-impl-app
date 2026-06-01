@@ -2,7 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Panel } from "@/components/ui/panel";
 import { requireWorkspaceMember } from "@/lib/auth/require-workspace-member";
-import { listHubspotPortals } from "@/lib/workspace/hubspot-portals";
+import {
+  HUBSPOT_PORTAL_TYPE_LABELS,
+  listHubspotPortals,
+} from "@/lib/workspace/hubspot-portals";
 import { NewInitiativeForm } from "./_components/new-initiative-form";
 
 type Params = { id: string };
@@ -17,7 +20,14 @@ export default async function NewInitiativePage({
   if (!access.ok) notFound();
   const { workspace } = access;
   const portals = await listHubspotPortals(workspace.id);
-  const hasActivePortal = portals.some((portal) => !portal.revokedAt);
+  const activePortals = portals.filter((portal) => !portal.revokedAt);
+  const hasActivePortal = activePortals.length > 0;
+  const portalOptions = activePortals.map((portal) => ({
+    id: portal.id,
+    label: portal.displayName ?? portal.hubDomain ?? `Hub ID ${portal.hubId}`,
+    typeLabel: HUBSPOT_PORTAL_TYPE_LABELS[portal.portalType] ?? portal.portalType,
+    isDefault: portal.isDefault,
+  }));
 
   return (
     <div className="space-y-4 w-full max-w-2xl">
@@ -26,7 +36,7 @@ export default async function NewInitiativePage({
           Cliente: <strong>{workspace.name}</strong>
         </p>
         {hasActivePortal ? (
-          <NewInitiativeForm workspaceId={workspace.id} />
+          <NewInitiativeForm workspaceId={workspace.id} portals={portalOptions} />
         ) : (
           <div className="p-3 border border-warning bg-surface-raised text-[12px]">
             <p className="font-bold text-warning mb-2">
