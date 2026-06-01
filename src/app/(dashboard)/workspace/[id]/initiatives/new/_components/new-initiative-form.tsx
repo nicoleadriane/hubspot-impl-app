@@ -18,13 +18,27 @@ const INITIAL: CreateInitiativeState = { ok: true };
 
 const DEFAULT_PROVIDER: ProviderId = "anthropic";
 
-export function NewInitiativeForm({ workspaceId }: { workspaceId: string }) {
+export type InitiativePortalOption = {
+  id: string;
+  label: string;
+  typeLabel: string;
+  isDefault: boolean;
+};
+
+export function NewInitiativeForm({
+  workspaceId,
+  portals,
+}: {
+  workspaceId: string;
+  portals: InitiativePortalOption[];
+}) {
   const [state, formAction, pending] = useActionState(createInitiativeAction, INITIAL);
   const [provider, setProvider] = useState<ProviderId>(DEFAULT_PROVIDER);
   // Empty string = "use o default do provider" (column stays NULL).
   const [defaultModel, setDefaultModel] = useState("");
 
   const modelsForProvider = PROVIDER_MODELS[provider];
+  const singlePortal = portals.length === 1 ? portals[0] : null;
 
   return (
     <form action={formAction} className="space-y-3">
@@ -53,6 +67,35 @@ export function NewInitiativeForm({ workspaceId }: { workspaceId: string }) {
           className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker resize-y"
         />
       </label>
+
+      {singlePortal ? (
+        <div className="border border-border-dark bg-surface-raised p-2 text-[11px]">
+          <input type="hidden" name="hubspotConnectionId" value={singlePortal.id} />
+          <span className="font-bold">Portal inicial:</span>{" "}
+          <span>{singlePortal.label}</span>{" "}
+          <span className="text-text-disabled">({singlePortal.typeLabel})</span>
+        </div>
+      ) : (
+        <label className="block">
+          <span className="text-[11px] mb-1 block">Portal inicial</span>
+          <select
+            name="hubspotConnectionId"
+            required
+            defaultValue={portals.find((portal) => portal.isDefault)?.id ?? portals[0]?.id}
+            className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker"
+          >
+            {portals.map((portal) => (
+              <option key={portal.id} value={portal.id}>
+                {portal.label} — {portal.typeLabel}
+                {portal.isDefault ? " · padrão" : ""}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 block text-[10px] text-text-disabled">
+            A iniciativa pertence ao cliente; este portal é só o ambiente inicial de trabalho.
+          </span>
+        </label>
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
