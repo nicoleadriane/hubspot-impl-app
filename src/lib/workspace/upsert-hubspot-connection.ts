@@ -4,6 +4,10 @@ import { encrypt } from "@/lib/crypto/token-cipher";
 export type HubspotTokens = {
   hubId: string;
   hubDomain: string;
+  accountType?: string | null;
+  portalType?: string;
+  dataHostingLocation?: string | null;
+  uiDomain?: string | null;
   accessToken: string;
   refreshToken: string;
   expiresAt: Date;
@@ -59,6 +63,10 @@ export async function upsertHubspotConnection(
         hub_id: tokens.hubId,
         hub_domain: tokens.hubDomain,
         display_name: tokens.hubDomain,
+        account_type: tokens.accountType ?? null,
+        portal_type: tokens.portalType ?? "unknown",
+        data_hosting_location: tokens.dataHostingLocation ?? null,
+        ui_domain: tokens.uiDomain ?? null,
         is_default: isDefault,
         access_token: encrypt(tokens.accessToken),
         refresh_token: encrypt(tokens.refreshToken),

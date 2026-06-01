@@ -170,7 +170,9 @@ export type Database = {
       hubspot_connections: {
         Row: {
           access_token: string
+          account_type: string | null
           created_at: string
+          data_hosting_location: string | null
           display_name: string | null
           expires_at: string
           hub_domain: string | null
@@ -178,14 +180,18 @@ export type Database = {
           id: string
           is_default: boolean
           last_refreshed_at: string
+          portal_type: string
           refresh_token: string
           revoked_at: string | null
           scopes: string
+          ui_domain: string | null
           workspace_id: string
         }
         Insert: {
           access_token: string
+          account_type?: string | null
           created_at?: string
+          data_hosting_location?: string | null
           display_name?: string | null
           expires_at: string
           hub_domain?: string | null
@@ -193,14 +199,18 @@ export type Database = {
           id?: string
           is_default?: boolean
           last_refreshed_at?: string
+          portal_type?: string
           refresh_token: string
           revoked_at?: string | null
           scopes: string
+          ui_domain?: string | null
           workspace_id: string
         }
         Update: {
           access_token?: string
+          account_type?: string | null
           created_at?: string
+          data_hosting_location?: string | null
           display_name?: string | null
           expires_at?: string
           hub_domain?: string | null
@@ -208,9 +218,11 @@ export type Database = {
           id?: string
           is_default?: boolean
           last_refreshed_at?: string
+          portal_type?: string
           refresh_token?: string
           revoked_at?: string | null
           scopes?: string
+          ui_domain?: string | null
           workspace_id?: string
         }
         Relationships: [

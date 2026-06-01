@@ -5,6 +5,10 @@ import {
   verifyState,
 } from "@/lib/hubspot/oauth-state";
 import { exchangeCode } from "@/lib/hubspot/exchange-code";
+import {
+  getHubspotAccountDetails,
+  normalizeHubspotPortalType,
+} from "@/lib/hubspot/account-details";
 import { getHubInfo } from "@/lib/hubspot/get-hub-info";
 import { upsertHubspotConnection } from "@/lib/workspace/upsert-hubspot-connection";
 
@@ -40,6 +44,14 @@ export async function GET(req: NextRequest) {
   }
 
   let hubInfo;
+  let accountDetails:
+    | {
+        accountType: string;
+        portalType: ReturnType<typeof normalizeHubspotPortalType>;
+        dataHostingLocation: string | null;
+        uiDomain: string | null;
+      }
+    | null = null;
   try {
     hubInfo = await getHubInfo(tokens.access_token);
   } catch (err) {
@@ -48,9 +60,25 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    const details = await getHubspotAccountDetails(tokens.access_token);
+    accountDetails = {
+      accountType: details.accountType,
+      portalType: normalizeHubspotPortalType(details.accountType),
+      dataHostingLocation: details.dataHostingLocation,
+      uiDomain: details.uiDomain,
+    };
+  } catch (err) {
+    console.error("HubSpot account details lookup failed:", err);
+  }
+
+  try {
     await upsertHubspotConnection(verified.workspaceId, {
       hubId: String(hubInfo.hub_id),
       hubDomain: hubInfo.hub_domain,
+      accountType: accountDetails?.accountType ?? null,
+      portalType: accountDetails?.portalType ?? "unknown",
+      dataHostingLocation: accountDetails?.dataHostingLocation ?? null,
+      uiDomain: accountDetails?.uiDomain ?? null,
       accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token,
       expiresAt: new Date(Date.now() + tokens.expires_in * 1000),

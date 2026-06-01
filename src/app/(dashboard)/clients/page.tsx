@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Panel } from "@/components/ui/panel";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
+  HUBSPOT_PORTAL_TYPE_LABELS,
   getHubspotPortalSummaryMap,
   type HubspotPortalSummary,
 } from "@/lib/workspace/hubspot-portals";
@@ -56,8 +57,9 @@ async function loadClients(): Promise<{ data: ClientRow[] | null; error: string 
       created_at: c.created_at,
       workspace_id,
       portalSummary: workspace_id
-        ? portalSummaryMap.get(workspace_id) ?? { total: 0, active: 0, defaultLabel: null }
-        : { total: 0, active: 0, defaultLabel: null },
+        ? portalSummaryMap.get(workspace_id) ??
+          { total: 0, active: 0, defaultLabel: null, defaultPortalType: null }
+        : { total: 0, active: 0, defaultLabel: null, defaultPortalType: null },
     };
   });
 
@@ -158,6 +160,16 @@ export default async function ClientsPage({
                         <span className="text-text-disabled">
                           {" "}
                           · padrão: {c.portalSummary.defaultLabel}
+                          {c.portalSummary.defaultPortalType && (
+                            <>
+                              {" "}
+                              (
+                              {HUBSPOT_PORTAL_TYPE_LABELS[
+                                c.portalSummary.defaultPortalType
+                              ] ?? c.portalSummary.defaultPortalType}
+                              )
+                            </>
+                          )}
                         </span>
                       )}
                     </span>
