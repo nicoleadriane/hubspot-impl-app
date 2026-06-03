@@ -85,6 +85,13 @@ type MessageBubbleProps = {
   message: MessageRow;
   toolResults: ToolResultLookup;
   approvalsByToolUseId: Record<string, { expiresAt: string }>;
+  approvalTargetPortal: {
+    label: string;
+    typeLabel: string;
+    hubId: string;
+    multiplePortals: boolean;
+  } | null;
+  approvalBusy: boolean;
   onApprove: (approval?: {
     toolUseId: string;
     toolName: string;
@@ -98,6 +105,8 @@ export function MessageBubble({
   message,
   toolResults,
   approvalsByToolUseId,
+  approvalTargetPortal,
+  approvalBusy,
   onApprove,
   onReject,
 }: MessageBubbleProps) {
@@ -137,7 +146,7 @@ export function MessageBubble({
           {toolUseBlocks.map((tu) => {
             const match = toolResults.get(tu.id);
             const approval = approvalsByToolUseId[tu.id];
-            const state = deriveToolCardState(match, approval);
+            const state = deriveToolCardState(tu.name, match, approval);
             return (
               <ToolCard
                 key={tu.id}
@@ -150,6 +159,8 @@ export function MessageBubble({
                   state === "pending_approval" && approval
                     ? {
                         expiresAt: approval.expiresAt,
+                        targetPortal: approvalTargetPortal ?? undefined,
+                        busy: approvalBusy,
                         onApprove: () =>
                           onApprove({
                             toolUseId: tu.id,
@@ -212,6 +223,7 @@ function MessageImages({ images }: { images: ImageBlock[] }) {
 }
 
 function deriveToolCardState(
+  toolName: string,
   match: { content: unknown; isError: boolean; durationMs?: number } | undefined,
   approval: { expiresAt: string } | undefined,
 ): ToolCardState {
@@ -220,7 +232,39 @@ function deriveToolCardState(
     return expired ? "expired" : "pending_approval";
   }
   if (!match) return "running";
+  if (
+    APPROVAL_GATED_TOOL_NAMES.has(toolName) &&
+    !match.isError &&
+    isDryRunPreview(match.content)
+  ) {
+    return "expired";
+  }
   return match.isError ? "error" : "success";
+}
+
+const APPROVAL_GATED_TOOL_NAMES = new Set([
+  "update_client_context",
+  "create_hubspot_object",
+  "update_hubspot_object",
+  "bulk_upsert_hubspot_objects",
+  "create_hubspot_property",
+  "bulk_create_hubspot_properties",
+]);
+
+function isDryRunPreview(content: unknown): boolean {
+  if (typeof content === "string") {
+    return (
+      content.includes("Pré-visualização") ||
+      content.includes("nada foi gravado ainda") ||
+      content.includes("Use o botão **Aprovar**")
+    );
+  }
+  if (!Array.isArray(content)) return false;
+  return content.some((block) => {
+    if (typeof block !== "object" || block === null) return false;
+    const text = (block as { text?: unknown }).text;
+    return typeof text === "string" && isDryRunPreview(text);
+  });
 }
 
 function isServerToolError(content: unknown): boolean {

@@ -12,7 +12,7 @@ import { explainApiError, HUBSPOT_OBJECT_TYPES, isHubspotObjectType, type Hubspo
 export const definition: Tool["definition"] = {
   name: "update_hubspot_object",
   description:
-    "Atualiza propriedades de um objeto existente no CRM HubSpot. Primeira chamada sem dry_run (ou true) → preview. Após 'Aprovado, prossiga.' do usuário, reemita com dry_run: false.",
+    "Atualiza propriedades de um objeto existente no CRM HubSpot. Primeira chamada sem dry_run (ou true) → preview. A execução real acontece quando o usuário clica no botão Aprovar no card da tool.",
   input_schema: {
     type: "object",
     properties: {
@@ -102,7 +102,7 @@ Vou atualizar o ${input.object_type.slice(0, -1)} \`id=${input.id}\` com:
 |---|---|
 ${propsTable}
 
-Confirma? Responda "Aprovado, prossiga." para executar.`;
+Use o botão **Aprovar** no card desta tool para executar.`;
 }
 
 function formatValue(v: unknown): string {

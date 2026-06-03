@@ -12,6 +12,7 @@ import {
   type AutoVars,
 } from "@/lib/claude/prompt-templates";
 import { validateTaskModel } from "@/lib/claude/providers";
+import { listHubspotPortals } from "@/lib/workspace/hubspot-portals";
 
 export type UpdateTaskResult = { ok: boolean; error?: string };
 
@@ -138,6 +139,48 @@ export async function updateTaskModelAction(input: {
     .from("tasks")
     .update({ preferred_model: input.model === "" ? null : input.model })
     .eq("id", input.taskId);
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath(`/workspace/${input.workspaceId}/tasks/${input.taskId}`);
+  revalidatePath(`/workspace/${input.workspaceId}/initiatives/${task.initiative_id}`);
+  return { ok: true };
+}
+
+export async function updateTaskHubspotPortalAction(input: {
+  workspaceId: string;
+  taskId: string;
+  hubspotConnectionId: string;
+}): Promise<UpdateTaskResult> {
+  const access = await requireWorkspaceMember(input.workspaceId);
+  if (!access.ok) return { ok: false, error: "Sem permissão para este workspace." };
+
+  const admin = createSupabaseAdminClient();
+  const { data: task, error: taskErr } = await admin
+    .from("tasks")
+    .select("id, workspace_id, initiative_id")
+    .eq("id", input.taskId)
+    .maybeSingle();
+
+  if (taskErr) return { ok: false, error: taskErr.message };
+  if (!task || task.workspace_id !== input.workspaceId) {
+    return { ok: false, error: "Task não encontrada." };
+  }
+
+  const activePortals = (await listHubspotPortals(input.workspaceId)).filter(
+    (portal) => !portal.revokedAt,
+  );
+  const selectedPortal = activePortals.find(
+    (portal) => portal.id === input.hubspotConnectionId,
+  );
+  if (!selectedPortal) {
+    return { ok: false, error: "Portal HubSpot inválido para este cliente." };
+  }
+
+  const { error } = await admin
+    .from("tasks")
+    .update({ hubspot_connection_id: selectedPortal.id })
+    .eq("id", task.id);
 
   if (error) return { ok: false, error: error.message };
 

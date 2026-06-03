@@ -6,6 +6,7 @@ import { requireInitiativeMember } from "@/lib/auth/require-initiative-member";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { generateTaskTitle } from "@/lib/claude/helpers/generate-task-title";
 import { validateTaskModel } from "@/lib/claude/providers";
+import { listHubspotPortals } from "@/lib/workspace/hubspot-portals";
 
 export type CreateTaskState = { ok: boolean; error?: string };
 
@@ -28,6 +29,11 @@ export async function createTaskAction(
   const preferredModelRaw = formData.get("preferred_model");
   const preferredModel =
     typeof preferredModelRaw === "string" && preferredModelRaw ? preferredModelRaw : null;
+  const hubspotConnectionIdRaw = formData.get("hubspotConnectionId");
+  const hubspotConnectionId =
+    typeof hubspotConnectionIdRaw === "string" && hubspotConnectionIdRaw
+      ? hubspotConnectionIdRaw
+      : null;
 
   if (!title && !description) {
     return { ok: false, error: "Informe ao menos um título ou um escopo." };
@@ -46,6 +52,24 @@ export async function createTaskAction(
     return { ok: false, error: "Sem permissão para esta iniciativa." };
   }
   const workspaceId = access.initiative.workspace_id;
+  const activePortals = (await listHubspotPortals(workspaceId)).filter(
+    (portal) => !portal.revokedAt,
+  );
+  if (activePortals.length === 0) {
+    return { ok: false, error: "Conecte um portal HubSpot antes de criar uma entrega." };
+  }
+
+  if (activePortals.length > 1 && !hubspotConnectionId) {
+    return { ok: false, error: "Escolha explicitamente o portal desta entrega." };
+  }
+
+  const selectedPortal =
+    activePortals.length === 1
+      ? activePortals[0]
+      : (activePortals.find((portal) => portal.id === hubspotConnectionId) ?? null);
+  if (!selectedPortal) {
+    return { ok: false, error: "Escolha um portal HubSpot válido para esta entrega." };
+  }
 
   // Validate preferred_model against the Initiative's current provider.
   // Mismatch is rejected at form-submit time (the UI dropdown should already
@@ -67,6 +91,7 @@ export async function createTaskAction(
       status: "open",
       created_by: access.user.id,
       preferred_model: preferredModel,
+      hubspot_connection_id: selectedPortal.id,
     })
     .select("id")
     .single();

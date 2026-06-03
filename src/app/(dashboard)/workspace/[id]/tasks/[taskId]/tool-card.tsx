@@ -32,6 +32,13 @@ type Props = {
   // Required when state === "pending_approval".
   approval?: {
     expiresAt: string;
+    targetPortal?: {
+      label: string;
+      typeLabel: string;
+      hubId: string;
+      multiplePortals: boolean;
+    };
+    busy?: boolean;
     onApprove: () => void;
     onReject: () => void;
   };
@@ -112,23 +119,51 @@ export function ToolCard({ name, input, state, result, durationMs, approval }: P
             </pre>
           </Section>
           {result !== undefined && (
-            <Section label={state === "pending_approval" ? "Pré-visualização" : "Resultado"}>
+            <Section
+              label={
+                state === "pending_approval" || state === "expired"
+                  ? "Pré-visualização"
+                  : "Resultado"
+              }
+            >
               <pre className="whitespace-pre-wrap break-words font-mono text-[10px] max-h-64 overflow-y-auto">
                 {formatPayload(result)}
               </pre>
             </Section>
           )}
           {state === "pending_approval" && approval && (
-            <div className="pt-2 mt-1 border-t border-t-border-dark flex items-center gap-2">
-              <Button type="button" onClick={approval.onApprove}>
-                {copy.approveLabel}
-              </Button>
-              <Button type="button" onClick={approval.onReject}>
-                Rejeitar
-              </Button>
-              <span className="text-[10px] text-text-disabled">
-                expira em {formatExpiresIn(approval.expiresAt)}
-              </span>
+            <div className="pt-2 mt-1 border-t border-t-border-dark space-y-2">
+              {approval.targetPortal && (
+                <div className="border border-warning bg-bg px-2 py-1 text-[10px]">
+                  <span className="font-bold text-warning">Aplicando em:</span>{" "}
+                  <span className="font-bold">{approval.targetPortal.typeLabel}</span>
+                  {" · "}
+                  {approval.targetPortal.label}
+                  {" · Hub ID "}
+                  {approval.targetPortal.hubId}
+                  {approval.targetPortal.multiplePortals && (
+                    <span className="text-text-disabled">
+                      {" "}
+                      · confirme que este é o ambiente correto
+                    </span>
+                  )}
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <Button type="button" onClick={approval.onApprove} disabled={approval.busy}>
+                  {approval.busy
+                    ? "Executando..."
+                    : approval.targetPortal?.multiplePortals
+                      ? `${copy.approveLabel} em ${approval.targetPortal.typeLabel}`
+                      : copy.approveLabel}
+                </Button>
+                <Button type="button" onClick={approval.onReject} disabled={approval.busy}>
+                  Rejeitar
+                </Button>
+                <span className="text-[10px] text-text-disabled">
+                  expira em {formatExpiresIn(approval.expiresAt)}
+                </span>
+              </div>
             </div>
           )}
           {state === "expired" && (

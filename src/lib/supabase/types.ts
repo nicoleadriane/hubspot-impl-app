@@ -345,6 +345,7 @@ export type Database = {
           claude_message_id: string
           created_at: string
           expires_at: string
+          hubspot_connection_id: string | null
           id: string
           input_hash: string
           tool_name: string
@@ -354,6 +355,7 @@ export type Database = {
           claude_message_id: string
           created_at?: string
           expires_at?: string
+          hubspot_connection_id?: string | null
           id?: string
           input_hash: string
           tool_name: string
@@ -363,6 +365,7 @@ export type Database = {
           claude_message_id?: string
           created_at?: string
           expires_at?: string
+          hubspot_connection_id?: string | null
           id?: string
           input_hash?: string
           tool_name?: string
@@ -374,6 +377,13 @@ export type Database = {
             columns: ["claude_message_id"]
             isOneToOne: false
             referencedRelation: "messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pending_write_approvals_hubspot_connection_id_fkey"
+            columns: ["hubspot_connection_id"]
+            isOneToOne: false
+            referencedRelation: "hubspot_connections"
             referencedColumns: ["id"]
           },
           {
@@ -390,6 +400,7 @@ export type Database = {
           created_at: string
           created_by: string
           description: string | null
+          hubspot_connection_id: string | null
           id: string
           initiative_id: string
           preferred_model: string | null
@@ -402,6 +413,7 @@ export type Database = {
           created_at?: string
           created_by: string
           description?: string | null
+          hubspot_connection_id?: string | null
           id?: string
           initiative_id: string
           preferred_model?: string | null
@@ -414,6 +426,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           description?: string | null
+          hubspot_connection_id?: string | null
           id?: string
           initiative_id?: string
           preferred_model?: string | null
@@ -428,6 +441,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_hubspot_connection_id_fkey"
+            columns: ["hubspot_connection_id"]
+            isOneToOne: false
+            referencedRelation: "hubspot_connections"
             referencedColumns: ["id"]
           },
           {

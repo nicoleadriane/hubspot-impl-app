@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { recordAuditLog } from "./audit-log";
 import type { Tool, ToolContext, ToolResult, ToolResultContent } from "./tools/types";
+import { HUBSPOT_WRITE_TOOL_NAMES } from "./tools/types";
 import { getToolUses } from "./message-blocks";
 
 // =============================================================================
@@ -16,12 +17,11 @@ import { getToolUses } from "./message-blocks";
 //      canonical JSON (the dry_run key is excluded from the hash so the
 //      eventual real-execution attempt matches).
 //
-//   2. The user approves via natural-language chat message ("Aprovado,
-//      prossiga."). Claude reemits the same tool_use with dry_run=false.
-//      The gate recomputes the hash, finds the matching non-expired
-//      approval, checks the per-workspace rate limit (100/min, 500/hour;
-//      bulk records count individually), runs the real execution, and
-//      deletes the approval row one-shot.
+//   2. The user approves via the UI button. The server replays the same
+//      tool_use with dry_run=false. The gate recomputes the hash, finds the
+//      matching non-expired approval, checks the per-workspace rate limit
+//      (100/min, 500/hour; bulk records count individually), runs the real
+//      execution, and deletes the approval row one-shot.
 //
 // Two public functions cover the two callers:
 //   - attemptWriteTool — used by the chat-loop executor. Returns a mode-
@@ -76,12 +76,13 @@ export async function attemptWriteTool(input: {
 // messages and gets back a flat dict.
 export async function pairApprovalsWithMessages(input: {
   workspaceId: string;
+  hubspotConnectionId: string | null;
   messages: { id: string; role: string; content: unknown }[];
 }): Promise<Record<string, { expiresAt: string }>> {
   const admin = createSupabaseAdminClient();
   const { data: pending } = await admin
     .from("pending_write_approvals")
-    .select("claude_message_id, tool_name, input_hash, expires_at")
+    .select("claude_message_id, tool_name, input_hash, expires_at, hubspot_connection_id")
     .eq("workspace_id", input.workspaceId)
     .gt("expires_at", new Date().toISOString());
 
@@ -90,6 +91,12 @@ export async function pairApprovalsWithMessages(input: {
   // Index by (message_id, tool_name, hash) for O(1) lookup per tool_use.
   const approvalIndex = new Map<string, string>();
   for (const row of pending) {
+    if (
+      row.hubspot_connection_id !== null &&
+      row.hubspot_connection_id !== input.hubspotConnectionId
+    ) {
+      continue;
+    }
     approvalIndex.set(
       approvalKey(row.claude_message_id, row.tool_name, row.input_hash),
       row.expires_at,
@@ -149,6 +156,7 @@ async function runDryRun(
   const admin = createSupabaseAdminClient();
   const { error } = await admin.from("pending_write_approvals").insert({
     workspace_id: input.ctx.workspaceId,
+    hubspot_connection_id: hubspotApprovalConnectionId(input.toolUse.name, input.ctx),
     claude_message_id: input.ctx.claudeMessageId,
     tool_name: input.toolUse.name,
     input_hash: hash,
@@ -180,15 +188,26 @@ async function runReal(
 ): Promise<AttemptResult> {
   const admin = createSupabaseAdminClient();
   const hash = canonicalHash(input.toolUse.input);
+  const approvalConnectionId = hubspotApprovalConnectionId(input.toolUse.name, input.ctx);
 
-  const { data: approval } = await admin
+  const approvalQuery = admin
     .from("pending_write_approvals")
     .select("id, expires_at")
     .eq("workspace_id", input.ctx.workspaceId)
+    .eq("claude_message_id", input.ctx.claudeMessageId)
     .eq("tool_name", input.toolUse.name)
     .eq("input_hash", hash)
     .gt("expires_at", new Date().toISOString())
-    .maybeSingle();
+    .order("created_at", { ascending: false })
+    .limit(1);
+
+  if (approvalConnectionId) {
+    approvalQuery.eq("hubspot_connection_id", approvalConnectionId);
+  } else {
+    approvalQuery.is("hubspot_connection_id", null);
+  }
+
+  const { data: approval } = await approvalQuery.maybeSingle();
 
   if (!approval) {
     const message =
@@ -229,14 +248,23 @@ async function runReal(
 
   // One-shot: delete every matching approval row whether real execution
   // succeeded or failed. Repeated dry-runs can create duplicate pending rows
-  // for the same hash; consuming all prevents a second approval message from
+  // for the same hash; consuming all prevents a second approval click from
   // replaying the same write.
-  await admin
+  const deleteQuery = admin
     .from("pending_write_approvals")
     .delete()
     .eq("workspace_id", input.ctx.workspaceId)
+    .eq("claude_message_id", input.ctx.claudeMessageId)
     .eq("tool_name", input.toolUse.name)
     .eq("input_hash", hash);
+
+  if (approvalConnectionId) {
+    deleteQuery.eq("hubspot_connection_id", approvalConnectionId);
+  } else {
+    deleteQuery.is("hubspot_connection_id", null);
+  }
+
+  await deleteQuery;
 
   const durationMs = Date.now() - startedAt;
   await recordAuditLog({
@@ -259,6 +287,10 @@ async function runReal(
     };
   }
   return { mode: "executed", result: result.content, durationMs };
+}
+
+function hubspotApprovalConnectionId(toolName: string, ctx: ToolContext): string | null {
+  return HUBSPOT_WRITE_TOOL_NAMES.has(toolName) ? ctx.hubspotConnectionId : null;
 }
 
 // -- Canonical hash (internal) ----------------------------------------------

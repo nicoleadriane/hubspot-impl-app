@@ -14,8 +14,8 @@ import {
 // deals / tickets). Hits POST /crm/v3/properties/{objectType}.
 //
 // Write-tool semantics: the executor forces dry_run on first attempt, the
-// user approves with a natural-language message, Claude re-emits with
-// dry_run=false. Same dance as create_hubspot_object.
+// user approves with the UI button, and the server replays the reviewed input
+// with dry_run=false. Same dance as create_hubspot_object.
 //
 // Property deletion is destructive metadata: HubSpot archives the property
 // rather than dropping data, but the action still has portal-wide reach.
@@ -28,7 +28,7 @@ type PropertyType = (typeof PROPERTY_TYPES)[number];
 export const definition: Tool["definition"] = {
   name: "create_hubspot_property",
   description:
-    "Cria uma propriedade customizada num tipo de objeto CRM (contatos, empresas, negócios ou tickets). Endpoint: POST /crm/v3/properties/{object_type}. Sempre dispare primeiro sem dry_run — o servidor força pré-visualização. Após 'Aprovado, prossiga.', reemita com dry_run: false. Para criar várias de uma vez, prefira bulk_create_hubspot_properties.",
+    "Cria uma propriedade customizada num tipo de objeto CRM (contatos, empresas, negócios ou tickets). Endpoint: POST /crm/v3/properties/{object_type}. Sempre dispare primeiro sem dry_run — o servidor força pré-visualização. A execução real acontece quando o usuário clica no botão Aprovar no card da tool. Para criar várias de uma vez, prefira bulk_create_hubspot_properties.",
   input_schema: {
     type: "object",
     properties: {
@@ -213,5 +213,5 @@ Vou criar 1 propriedade no objeto **${input.object_type}**:
 |---|---|
 ${table}
 
-Confirma? Responda "Aprovado, prossiga." para executar.`;
+Use o botão **Aprovar** no card desta tool para executar.`;
 }

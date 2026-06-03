@@ -2,7 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { recordAuditLog } from "../audit-log";
 import { attemptWriteTool } from "../write-approval-gate";
 import type { Tool, ToolContext, ToolResult, ToolResultBlock, ToolResultContent } from "./types";
-import { MAX_TOOL_RESULT_BYTES, WRITE_TOOL_NAMES } from "./types";
+import { HUBSPOT_TOOL_NAMES, MAX_TOOL_RESULT_BYTES, WRITE_TOOL_NAMES } from "./types";
 
 // =============================================================================
 // Tool executor.
@@ -43,6 +43,26 @@ export async function executeToolUse(input: ExecuteToolUseInput): Promise<Execut
 
   if (!tool) {
     const content = `Tool "${toolUse.name}" não existe no catálogo. Tools disponíveis: ${catalog.map((t) => t.definition.name).join(", ")}.`;
+    await recordAuditLog({
+      workspaceId: ctx.workspaceId,
+      userId: ctx.userId,
+      claudeMessageId: ctx.claudeMessageId,
+      toolName: toolUse.name,
+      input: toolUse.input,
+      result: { content },
+      isError: true,
+      durationMs: Date.now() - startedAt,
+    });
+    return {
+      block: { type: "tool_result", tool_use_id: toolUse.id, content, is_error: true },
+      durationMs: Date.now() - startedAt,
+      isError: true,
+    };
+  }
+
+  if (HUBSPOT_TOOL_NAMES.has(toolUse.name) && !ctx.hubspotConnectionId) {
+    const content =
+      "Esta entrega não tem portal HubSpot definido. Escolha o portal no cabeçalho do chat antes de executar tools HubSpot.";
     await recordAuditLog({
       workspaceId: ctx.workspaceId,
       userId: ctx.userId,
@@ -209,4 +229,3 @@ function truncateUtf8(input: string, maxBytes: number): string {
   }
   return out;
 }
-

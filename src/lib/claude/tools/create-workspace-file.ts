@@ -254,7 +254,7 @@ Conteúdo proposto:
 ${excerpt}
 \`\`\`
 
-Confirma? Responda "Aprovado, prossiga." para criar o arquivo.`;
+Se quiser salvar, peça ao chat para criar o arquivo sem \`dry_run\`.`;
 }
 
 async function findExistingFile(input: {
