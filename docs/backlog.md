@@ -214,15 +214,18 @@ Esses já têm trigger documentado em `CONTEXT.md` "Roadmap (v1.5+)". Não volta
 
 ---
 
-## Multi-provider extensão (deferred indefinidamente)
+## Multi-provider extensão
 
 PRs 15 + 17 do plano de maio. Decidido em sessão de 2026-05-21 que **não vale o esforço de implementar Ollama agora** — análise de custo/benefício mostrou que ~1 dia extra de trabalho (web_search local + PDF text extraction) era necessário pra Ollama ser útil de verdade, e o ganho marginal não justificou.
 
-**Estrutura mantida no código** ([providers/](../src/lib/claude/providers/), `PROVIDER_AVAILABLE.ollama = false`, dropdown disabled com "(em breve)"). Adicionar um provider novo no futuro é literalmente:
+Atualização 2026-06-03: Bedrock e Vertex AI entraram como provider ids conhecidos no schema e no catálogo, mas continuam com `PROVIDER_AVAILABLE[id] = false` até os adapters e credenciais existirem. A regra é: schema pode conhecer o provider; runtime só usa quando o registry disser que está disponível.
+
+**Estrutura mantida no código** ([providers/](../src/lib/claude/providers/), providers sem adapter com dropdown disabled e "(em breve)"). Ativar um provider no futuro é:
 
 1. Criar `src/lib/claude/providers/X.ts` implementando a interface `ChatProvider`
-2. Adicionar case no `getProvider()` switch + populate `PROVIDER_MODELS[X]`
-3. Flip `PROVIDER_AVAILABLE[X] = true`
-4. (Se for provider sem capabilities Anthropic-only) Branch em `ToolContext.providerId` em `read_workspace_context_file` pra PDFs, ou desligar tools incompatíveis
+2. Adicionar/confirmar case no `getProvider()` switch + `PROVIDER_MODELS[X]`
+3. Configurar credenciais e smoke test de streaming + tool use
+4. Flip `PROVIDER_AVAILABLE[X] = true`
+5. (Se for provider sem capabilities Anthropic-only) Branch em `ToolContext.providerId` em `read_workspace_context_file` pra PDFs, ou desligar tools incompatíveis
 
-**Trigger pra reativar:** Anthropic price hike >2×, deprecação de Sonnet/Opus sem replacement claro, ou demanda específica de cliente por open-source.
+**Trigger pra reativar:** demanda de cliente por Bedrock/Vertex, Anthropic price hike >2×, deprecação de Sonnet/Opus sem replacement claro, ou demanda específica por open-source.

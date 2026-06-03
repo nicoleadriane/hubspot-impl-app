@@ -13,7 +13,7 @@ import type { SystemPromptBlock } from "../system-prompt";
 // in persona for providers without webSearch).
 // =============================================================================
 
-export type ProviderId = "anthropic" | "ollama";
+export type ProviderId = "anthropic" | "ollama" | "bedrock" | "vertex";
 
 export type ProviderCapabilities = {
   // ephemeral prompt-cache markers reduce input cost (Anthropic-only)

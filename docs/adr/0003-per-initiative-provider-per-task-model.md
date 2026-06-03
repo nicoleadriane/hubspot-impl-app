@@ -27,6 +27,17 @@ ALTER TABLE tasks
   ADD COLUMN preferred_model text;
 ```
 
+Migration 0021 later expanded the provider CHECK to include future managed
+providers:
+
+```sql
+CHECK (preferred_provider IN ('anthropic', 'ollama', 'bedrock', 'vertex'))
+```
+
+The schema enum is intentionally ahead of runtime availability. The app-level
+registry (`PROVIDER_AVAILABLE`) remains the gate for whether a provider can be
+selected or executed.
+
 Resolution chain (in `src/lib/claude/providers/resolveModel`):
 
 ```
@@ -35,6 +46,10 @@ model    = task.preferred_model
         ?? initiative.default_model
         ?? defaultModel(provider)
 ```
+
+If `initiative.preferred_provider` is known but currently unavailable, the
+resolver falls back to Anthropic so a future-provider row cannot crash the chat
+loop before its adapter is shipped.
 
 UX:
 
