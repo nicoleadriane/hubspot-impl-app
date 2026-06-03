@@ -150,3 +150,23 @@ export async function getHubspotPortalForInitiative(input: {
 
   return getDefaultHubspotPortal(input.workspaceId);
 }
+
+export async function getActiveHubspotPortal(input: {
+  workspaceId: string;
+  hubspotConnectionId: string | null;
+}): Promise<ActiveHubspotPortal | null> {
+  if (!input.hubspotConnectionId) return null;
+
+  const supabase = createSupabaseAdminClient();
+  const { data, error } = await supabase
+    .from("hubspot_connections")
+    .select(
+      "id, workspace_id, hub_id, hub_domain, display_name, account_type, portal_type, data_hosting_location, ui_domain, is_default, revoked_at, last_refreshed_at, created_at",
+    )
+    .eq("workspace_id", input.workspaceId)
+    .eq("id", input.hubspotConnectionId)
+    .maybeSingle();
+  if (error) throw new Error(`HubSpot portal lookup failed: ${error.message}`);
+  if (!data || data.revoked_at) return null;
+  return mapPortal(data) as ActiveHubspotPortal;
+}

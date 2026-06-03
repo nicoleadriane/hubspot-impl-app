@@ -14,7 +14,10 @@ import {
 import { sanitizeAnthropicHistory } from "@/lib/claude/sanitize-history";
 import { buildToolCatalog } from "@/lib/claude/tools";
 import { executeToolUse } from "@/lib/claude/tools/executor";
-import { getHubspotPortalForInitiative } from "@/lib/workspace/hubspot-portals";
+import {
+  HUBSPOT_PORTAL_TYPE_LABELS,
+  getActiveHubspotPortal,
+} from "@/lib/workspace/hubspot-portals";
 
 // =============================================================================
 // POST /api/tasks/[taskId]/messages
@@ -24,9 +27,9 @@ import { getHubspotPortalForInitiative } from "@/lib/workspace/hubspot-portals";
 // server persists each turn before returning, so client disconnects do not
 // lose work.
 //
-// Body: { content: string, images?: ChatImageAttachment[] }. Approval/reject
-// buttons in the UI send canned strings ("Aprovado, prossiga." / "Cancelar.")
-// via this same endpoint; the server makes no distinction.
+// Body: { content: string, images?: ChatImageAttachment[] }. Tool approval
+// buttons post metadata-only commands through the same endpoint; those execute
+// the reviewed tool input without adding a visible chat message.
 //
 // Auth: requireTaskMember(taskId) gates the request and yields the Task row
 // in one call. loadWorkspaceBundle is then called for the Client + HubSpot +
@@ -51,11 +54,14 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
   } catch {
     return new Response("Body deve ser JSON com { content: string }.", { status: 400 });
   }
-  const parsedMessage = extractUserMessage(body);
+  const userMetadata = extractMetadata(body);
+  const approvedToolUse = extractApprovedToolUse(userMetadata);
+  const parsedMessage = extractUserMessage(body, {
+    allowEmpty: approvedToolUse !== null,
+  });
   if (!parsedMessage.ok) {
     return new Response(parsedMessage.error, { status: 400 });
   }
-  const userMetadata = extractMetadata(body);
 
   const access = await requireTaskMember(taskId);
   if (!access.ok) {
@@ -77,7 +83,7 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
   const [initiativeResp, bundleResult] = await Promise.all([
     supabase
       .from("initiatives")
-      .select("id, name, preferred_provider, default_model, hubspot_connection_id")
+      .select("id, name, preferred_provider, default_model")
       .eq("id", task.initiative_id)
       .maybeSingle(),
     loadWorkspaceBundle({ workspaceId: task.workspace_id }),
@@ -95,9 +101,9 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
     });
   }
   const { user, bundle } = bundleResult;
-  const activePortal = await getHubspotPortalForInitiative({
+  const activePortal = await getActiveHubspotPortal({
     workspaceId: task.workspace_id,
-    hubspotConnectionId: initiative.hubspot_connection_id,
+    hubspotConnectionId: task.hubspot_connection_id,
   });
   const { provider, model } = resolveModel({
     initiative: initiativeResp.data,
@@ -110,34 +116,37 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
     .eq("task_id", taskId)
     .order("created_at", { ascending: true });
 
-  // Persist user message BEFORE opening the stream — guarantees the user's
-  // input is durable even if the stream errors immediately.
-  const userBlocks = buildUserBlocks(parsedMessage.message);
-  const userAttachments = parsedMessage.message.images.map((image) => ({
-    type: "image",
-    name: image.name,
-    media_type: image.mediaType,
-    size_bytes: image.sizeBytes,
-  }));
-  const { data: userMsgRow, error: userMsgErr } = await supabase
-    .from("messages")
-    .insert({
-      task_id: taskId,
-      role: "user",
-      content: userBlocks as never,
-      attachments: userAttachments as never,
-      synthetic: false,
-      metadata: userMetadata as never,
-    })
-    .select("id")
-    .single();
-  if (userMsgErr || !userMsgRow) {
-    return new Response(`Falha ao persistir mensagem do usuário: ${userMsgErr?.message ?? "?"}`, {
-      status: 500,
-    });
+  let userMsgRow: { id: string } | null = null;
+  let userBlocks: Anthropic.Messages.ContentBlockParam[] = [];
+  if (!approvedToolUse) {
+    // Persist user message BEFORE opening the stream — guarantees the user's
+    // input is durable even if the stream errors immediately.
+    userBlocks = buildUserBlocks(parsedMessage.message);
+    const userAttachments = parsedMessage.message.images.map((image) => ({
+      type: "image",
+      name: image.name,
+      media_type: image.mediaType,
+      size_bytes: image.sizeBytes,
+    }));
+    const { data, error } = await supabase
+      .from("messages")
+      .insert({
+        task_id: taskId,
+        role: "user",
+        content: userBlocks as never,
+        attachments: userAttachments as never,
+        synthetic: false,
+        metadata: userMetadata as never,
+      })
+      .select("id")
+      .single();
+    if (error || !data) {
+      return new Response(`Falha ao persistir mensagem do usuário: ${error?.message ?? "?"}`, {
+        status: 500,
+      });
+    }
+    userMsgRow = data;
   }
-
-  const approvedToolUse = extractApprovedToolUse(userMetadata);
 
   // History sanitisation lives in `src/lib/claude/sanitize-history.ts` —
   // the two repair passes (orphan tool_uses + consecutive user collapse) are
@@ -147,10 +156,12 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
     role: m.role as "user" | "assistant",
     content: m.content as unknown as Anthropic.Messages.ContentBlockParam[],
   }));
-  const initialMessages = sanitizeAnthropicHistory([
-    ...historyParams,
-    { role: "user", content: userBlocks },
-  ]);
+  const initialMessages = approvedToolUse
+    ? []
+    : sanitizeAnthropicHistory([
+        ...historyParams,
+        { role: "user", content: userBlocks },
+      ]);
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
@@ -165,13 +176,16 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
       };
 
       // Notify the client that the user message landed before the model
-      // call starts. Useful for the UI to flip from "sending" to "thinking".
-      emit({
-        type: "turn_persisted",
-        messageId: userMsgRow.id,
-        role: "user",
-        synthetic: false,
-      });
+      // call starts. Tool approvals are metadata-only UI commands and do not
+      // create a visible user turn.
+      if (userMsgRow) {
+        emit({
+          type: "turn_persisted",
+          messageId: userMsgRow.id,
+          role: "user",
+          synthetic: false,
+        });
+      }
 
       try {
         if (approvedToolUse) {
@@ -198,6 +212,15 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
             workspace: {
               id: bundle.workspace.id,
               clientName: bundle.client?.name ?? bundle.workspace.name,
+              hubspotPortalLabel: activePortal
+                ? (activePortal.displayName ??
+                  activePortal.hubDomain ??
+                  `Hub ID ${activePortal.hubId}`)
+                : null,
+              hubspotPortalTypeLabel: activePortal
+                ? (HUBSPOT_PORTAL_TYPE_LABELS[activePortal.portalType] ??
+                  activePortal.portalType)
+                : null,
               hubDomain: activePortal?.hubDomain ?? null,
               hubId: activePortal?.hubId ?? null,
               context: bundle.workspace.context ?? "",
@@ -256,19 +279,26 @@ type ParsedUserMessage =
   | { ok: true; message: { text: string; images: ChatImageAttachment[] } }
   | { ok: false; error: string };
 
-function extractUserMessage(body: unknown): ParsedUserMessage {
+function extractUserMessage(
+  body: unknown,
+  options: { allowEmpty?: boolean } = {},
+): ParsedUserMessage {
   if (typeof body !== "object" || body === null) {
     return { ok: false, error: "Body deve ser JSON com { content: string }." };
   }
-  const content = (body as { content?: unknown }).content;
-  if (typeof content !== "string") {
+  const rawContent = (body as { content?: unknown }).content;
+  if (rawContent !== undefined && typeof rawContent !== "string") {
     return { ok: false, error: "Body deve conter { content: string }." };
   }
+  if (rawContent === undefined && !options.allowEmpty) {
+    return { ok: false, error: "Body deve conter { content: string }." };
+  }
+  const content = rawContent ?? "";
   const trimmed = content.trim();
   const imagesResult = extractImages((body as { images?: unknown }).images);
   if (!imagesResult.ok) return imagesResult;
 
-  if (trimmed.length === 0 && imagesResult.images.length === 0) {
+  if (!options.allowEmpty && trimmed.length === 0 && imagesResult.images.length === 0) {
     return { ok: false, error: "Envie uma mensagem ou anexe ao menos uma imagem." };
   }
 

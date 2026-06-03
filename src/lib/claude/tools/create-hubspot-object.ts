@@ -8,10 +8,10 @@ import { explainApiError, HUBSPOT_OBJECT_TYPES, isHubspotObjectType, type Hubspo
 // Behaviour per the executor's write-tool path:
 //   - The executor FORCES dry_run=true on the first attempt regardless of
 //     what Claude sent. The forced dry-run returns a preview here.
-//   - The user approves via a natural-language message ("Aprovado, prossiga.").
-//   - Claude reemits the tool_use with dry_run=false. The executor verifies
-//     a matching pending_write_approvals row exists and only then routes
-//     here with dry_run=false to perform the real call.
+//   - The user approves with the UI button. The server replays this exact
+//     tool_use with dry_run=false. The executor verifies a matching
+//     pending_write_approvals row exists and only then routes here with
+//     dry_run=false to perform the real call.
 //
 // On the wire, both dry_run=true and the real call land in this execute()
 // — the branch is on the (already-validated) dry_run flag.
@@ -20,7 +20,7 @@ import { explainApiError, HUBSPOT_OBJECT_TYPES, isHubspotObjectType, type Hubspo
 export const definition: Tool["definition"] = {
   name: "create_hubspot_object",
   description:
-    "Cria um novo objeto no CRM HubSpot (contato, empresa, negócio ou ticket). Sempre dispare primeiro sem dry_run (ou com dry_run: true) — o servidor força uma pré-visualização. Após aprovação explícita do usuário ('Aprovado, prossiga.'), reemita com dry_run: false. Associações opcionais (ex: amarrar contato a empresa).",
+    "Cria um novo objeto no CRM HubSpot (contato, empresa, negócio ou ticket). Sempre dispare primeiro sem dry_run (ou com dry_run: true) — o servidor força uma pré-visualização. A execução real acontece quando o usuário clica no botão Aprovar no card da tool. Associações opcionais (ex: amarrar contato a empresa).",
   input_schema: {
     type: "object",
     properties: {
@@ -122,7 +122,7 @@ Vou criar 1 ${input.object_type.slice(0, -1)} (\`${input.object_type}\`) com as 
 |---|---|
 ${propsTable}${associationsLine}
 
-Confirma? Responda "Aprovado, prossiga." para executar.`;
+Use o botão **Aprovar** no card desta tool para executar.`;
 }
 
 function formatValue(v: unknown): string {

@@ -33,6 +33,13 @@ type Props = {
   streamingToolCalls: StreamingToolCall[];
   optimisticUserMessage: { text: string; images: ChatImageAttachment[] } | null;
   phase: ChatPhase;
+  approvalTargetPortal: {
+    label: string;
+    typeLabel: string;
+    hubId: string;
+    multiplePortals: boolean;
+  } | null;
+  approvalBusy: boolean;
   onApprove: (approval?: {
     toolUseId: string;
     toolName: string;
@@ -49,6 +56,8 @@ export function MessageList({
   streamingToolCalls,
   optimisticUserMessage,
   phase,
+  approvalTargetPortal,
+  approvalBusy,
   onApprove,
   onReject,
 }: Props) {
@@ -92,6 +101,8 @@ export function MessageList({
           message={m}
           toolResults={toolResults}
           approvalsByToolUseId={approvalsByToolUseId}
+          approvalTargetPortal={approvalTargetPortal}
+          approvalBusy={approvalBusy}
           onApprove={onApprove}
           onReject={onReject}
         />
@@ -109,6 +120,8 @@ export function MessageList({
         <StreamingTurn
           text={streamingText}
           toolCalls={streamingToolCalls}
+          approvalTargetPortal={approvalTargetPortal}
+          approvalBusy={approvalBusy}
           onApprove={onApprove}
           onReject={onReject}
         />
@@ -168,11 +181,20 @@ function OptimisticUserMessage({
 function StreamingTurn({
   text,
   toolCalls,
+  approvalTargetPortal,
+  approvalBusy,
   onApprove,
   onReject,
 }: {
   text: string;
   toolCalls: StreamingToolCall[];
+  approvalTargetPortal: {
+    label: string;
+    typeLabel: string;
+    hubId: string;
+    multiplePortals: boolean;
+  } | null;
+  approvalBusy: boolean;
   onApprove: (approval?: {
     toolUseId: string;
     toolName: string;
@@ -206,6 +228,8 @@ function StreamingTurn({
                 tc.pendingApproval
                   ? {
                       expiresAt: tc.pendingApproval.expiresAt,
+                      targetPortal: approvalTargetPortal ?? undefined,
+                      busy: approvalBusy,
                       onApprove: () =>
                         onApprove(
                           tc.assistantMessageId

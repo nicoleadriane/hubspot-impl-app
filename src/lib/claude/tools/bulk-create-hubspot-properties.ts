@@ -28,7 +28,7 @@ const MAX_PROPERTIES_PER_CALL = 50;
 export const definition: Tool["definition"] = {
   name: "bulk_create_hubspot_properties",
   description:
-    "Cria múltiplas propriedades customizadas no mesmo tipo de objeto CRM em uma chamada (até 50). Endpoint: POST /crm/v3/properties/{object_type}/batch/create. Sempre dispare primeiro sem dry_run — o servidor força pré-visualização. Após 'Aprovado, prossiga.', reemita com dry_run: false. Use para landing de várias propriedades antes de um import CSV.",
+    "Cria múltiplas propriedades customizadas no mesmo tipo de objeto CRM em uma chamada (até 50). Endpoint: POST /crm/v3/properties/{object_type}/batch/create. Sempre dispare primeiro sem dry_run — o servidor força pré-visualização. A execução real acontece quando o usuário clica no botão Aprovar no card da tool. Use para landing de várias propriedades antes de um import CSV.",
   input_schema: {
     type: "object",
     properties: {
@@ -221,5 +221,5 @@ Vou criar **${input.properties.length} propriedade(s)** no objeto **${input.obje
 |---|---|---|---|---|---|
 ${rows}
 
-Confirma? Responda "Aprovado, prossiga." para executar.`;
+Use o botão **Aprovar** no card desta tool para executar.`;
 }

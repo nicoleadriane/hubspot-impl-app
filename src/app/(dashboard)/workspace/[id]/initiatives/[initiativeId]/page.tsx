@@ -21,7 +21,9 @@ import { ChatClient } from "../../tasks/[taskId]/chat-client";
 import { IncompleteTurnBanner } from "../../tasks/[taskId]/incomplete-turn-banner";
 import type { MessageRow } from "../../tasks/[taskId]/message-bubble";
 import { TaskModelSelector } from "../../tasks/[taskId]/_components/task-model-selector";
+import { TaskPortalSelector } from "../../tasks/[taskId]/_components/task-portal-selector";
 import { TaskStatusSelector } from "../../tasks/[taskId]/_components/task-status-selector";
+import { ActiveWorkspacePortalSync } from "../../_components/workspace-portal-strip";
 import { InitiativeActions } from "./_components/initiative-actions";
 import { UploadInitiativeFileForm } from "./_components/upload-initiative-file-form";
 import { DeleteInitiativeFileButton } from "./_components/delete-initiative-file-button";
@@ -34,6 +36,7 @@ type TaskNode = {
   title: string;
   status: string;
   preferred_model: string | null;
+  hubspot_connection_id: string | null;
   created_at: string;
 };
 
@@ -82,7 +85,7 @@ export default async function InitiativeWorkbenchPage({
   const [tasksResult, filesResult, workspaceFilesResult, portals] = await Promise.all([
     supabase
       .from("tasks")
-      .select("id, title, status, preferred_model, created_at")
+      .select("id, title, status, preferred_model, hubspot_connection_id, created_at")
       .eq("initiative_id", initiativeId)
       .order("created_at", { ascending: false }),
     supabase
@@ -103,8 +106,28 @@ export default async function InitiativeWorkbenchPage({
   const files = filesResult.data ?? [];
   const activeTask = tasks.find((task) => task.id === query.chat) ?? tasks[0] ?? null;
   const activeFile = files.find((file) => file.id === query.file) ?? null;
+  const activePortals = portals.filter((portal) => !portal.revokedAt);
   const initiativePortal =
     portals.find((portal) => portal.id === initiative.hubspot_connection_id) ?? null;
+  const activeTaskPortal =
+    activeTask && activeTask.hubspot_connection_id
+      ? (activePortals.find((portal) => portal.id === activeTask.hubspot_connection_id) ?? null)
+      : null;
+  const portalOptions = activePortals.map((portal) => ({
+    id: portal.id,
+    label: portal.displayName ?? portal.hubDomain ?? `Hub ID ${portal.hubId}`,
+    typeLabel: HUBSPOT_PORTAL_TYPE_LABELS[portal.portalType] ?? portal.portalType,
+    hubId: portal.hubId,
+  }));
+  const portalForStrip = activeTask ? activeTaskPortal : initiativePortal;
+  const activeStripPortal = portalForStrip
+    ? {
+        label: portalForStrip.displayName ?? portalForStrip.hubDomain ?? `Hub ID ${portalForStrip.hubId}`,
+        typeLabel:
+          HUBSPOT_PORTAL_TYPE_LABELS[portalForStrip.portalType] ?? portalForStrip.portalType,
+        hubId: portalForStrip.hubId,
+      }
+    : null;
   const selectedCategory = activeFile
     ? asCategory(activeFile.category)
     : isFileCategory(query.category ?? "")
@@ -112,12 +135,19 @@ export default async function InitiativeWorkbenchPage({
       : null;
 
   const chatData = activeTask
-    ? await loadChatData({ supabase, workspaceId, taskId: activeTask.id })
+    ? await loadChatData({
+        supabase,
+        workspaceId,
+        taskId: activeTask.id,
+        hubspotConnectionId: activeTaskPortal?.id ?? null,
+      })
     : null;
   const filePreview = activeFile ? await loadFilePreview(activeFile.id) : null;
 
   return (
-    <div className="grid h-[calc(100vh-116px)] min-h-[640px] min-w-[1180px] grid-cols-[280px_minmax(460px,1fr)_minmax(380px,520px)] gap-2">
+    <>
+      <ActiveWorkspacePortalSync portal={activeStripPortal} />
+      <div className="grid h-[calc(100vh-116px)] min-h-[640px] min-w-[1180px] grid-cols-[280px_minmax(460px,1fr)_minmax(380px,520px)] gap-2">
       <ExplorerPane
         workspaceId={workspaceId}
         initiativeId={initiativeId}
@@ -152,6 +182,12 @@ export default async function InitiativeWorkbenchPage({
                       currentModel={activeTask.preferred_model}
                       initiativeDefaultModel={initiative.default_model}
                     />
+                    <TaskPortalSelector
+                      workspaceId={workspaceId}
+                      taskId={activeTask.id}
+                      currentHubspotConnectionId={activeTask.hubspot_connection_id}
+                      portals={portalOptions}
+                    />
                   </div>
                 </div>
               </div>
@@ -163,6 +199,21 @@ export default async function InitiativeWorkbenchPage({
               messages={chatData.messages}
               approvalsByToolUseId={chatData.approvalsByToolUseId}
               contextFiles={workspaceFilesResult.data ?? []}
+              approvalTargetPortal={
+                activeTaskPortal
+                    ? {
+                      label:
+                        activeTaskPortal.displayName ??
+                        activeTaskPortal.hubDomain ??
+                        `Hub ID ${activeTaskPortal.hubId}`,
+                      typeLabel:
+                        HUBSPOT_PORTAL_TYPE_LABELS[activeTaskPortal.portalType] ??
+                        activeTaskPortal.portalType,
+                      hubId: activeTaskPortal.hubId,
+                      multiplePortals: activePortals.length > 1,
+                    }
+                  : null
+              }
             />
           </div>
         ) : (
@@ -208,7 +259,8 @@ export default async function InitiativeWorkbenchPage({
           />
         )}
       </section>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -526,10 +578,12 @@ async function loadChatData({
   supabase,
   workspaceId,
   taskId,
+  hubspotConnectionId,
 }: {
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>;
   workspaceId: string;
   taskId: string;
+  hubspotConnectionId: string | null;
 }) {
   const { data: messagesData } = await supabase
     .from("messages")
@@ -567,6 +621,7 @@ async function loadChatData({
 
   const approvalsByToolUseId = await pairApprovalsWithMessages({
     workspaceId,
+    hubspotConnectionId,
     messages,
   });
 

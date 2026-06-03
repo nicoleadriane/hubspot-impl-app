@@ -12,6 +12,14 @@ import {
 
 const INITIAL: CreateTaskState = { ok: true };
 
+type TaskPortalOption = {
+  id: string;
+  label: string;
+  typeLabel: string;
+  hubId: string;
+  isInitial: boolean;
+};
+
 // The model dropdown is filtered by the Initiative's provider. The user can
 // either accept the Initiative's default model (empty selection) or pick a
 // specific override. We never let the user pick a model from another
@@ -20,10 +28,12 @@ export function NewTaskForm({
   initiativeId,
   initiativeProvider,
   initiativeDefaultModel,
+  portals,
 }: {
   initiativeId: string;
   initiativeProvider: string;
   initiativeDefaultModel: string | null;
+  portals: TaskPortalOption[];
 }) {
   const [state, formAction, pending] = useActionState(createTaskAction, INITIAL);
   const [model, setModel] = useState<string>("");
@@ -32,6 +42,8 @@ export function NewTaskForm({
     ? initiativeProvider
     : "anthropic";
   const modelsForProvider = PROVIDER_MODELS[providerId];
+  const singlePortal = portals.length === 1 ? portals[0] : null;
+  const defaultPortalId = portals.find((portal) => portal.isInitial)?.id ?? portals[0]?.id ?? "";
 
   return (
     <form action={formAction} className="space-y-3">
@@ -59,6 +71,40 @@ export function NewTaskForm({
           className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker resize-y"
         />
       </label>
+
+      {singlePortal ? (
+        <div className="border border-border-dark bg-surface-raised px-2 py-1 text-[11px]">
+          <input type="hidden" name="hubspotConnectionId" value={singlePortal.id} />
+          <span className="font-bold">Portal da entrega:</span>{" "}
+          {singlePortal.label} · {singlePortal.typeLabel} · Hub ID {singlePortal.hubId}
+        </div>
+      ) : portals.length > 1 ? (
+        <label className="block">
+          <span className="text-[11px] mb-1 block">
+            Portal da entrega{" "}
+            <span className="text-text-disabled">
+              (todas as tools HubSpot desta conversa usam este portal)
+            </span>
+          </span>
+          <select
+            name="hubspotConnectionId"
+            required
+            defaultValue={defaultPortalId}
+            className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker"
+          >
+            {portals.map((portal) => (
+              <option key={portal.id} value={portal.id}>
+                {portal.label} — {portal.typeLabel} · Hub ID {portal.hubId}
+                {portal.isInitial ? " · portal inicial da iniciativa" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <div className="border border-warning bg-surface-raised px-2 py-1 text-[11px] text-warning">
+          Conecte um portal HubSpot antes de criar entregas.
+        </div>
+      )}
 
       <label className="block">
         <span className="text-[11px] mb-1 block">
@@ -89,7 +135,7 @@ export function NewTaskForm({
         </div>
       )}
 
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending || portals.length === 0}>
         {pending ? "Criando…" : "Criar task"}
       </Button>
     </form>

@@ -3,6 +3,10 @@ import { notFound } from "next/navigation";
 import { Panel } from "@/components/ui/panel";
 import { requireInitiativeMember } from "@/lib/auth/require-initiative-member";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  HUBSPOT_PORTAL_TYPE_LABELS,
+  listHubspotPortals,
+} from "@/lib/workspace/hubspot-portals";
 import { TaskStatusBadge } from "../../../_components/task-status-badge";
 
 type Params = { id: string; initiativeId: string };
@@ -18,13 +22,17 @@ export default async function InitiativeTasksPage({
   if (access.initiative.workspace_id !== workspaceId) notFound();
 
   const supabase = await createSupabaseServerClient();
-  const { data: tasks } = await supabase
-    .from("tasks")
-    .select("id, title, status, created_at")
-    .eq("initiative_id", initiativeId)
-    .order("created_at", { ascending: true });
+  const [tasksResult, portals] = await Promise.all([
+    supabase
+      .from("tasks")
+      .select("id, title, status, hubspot_connection_id, created_at")
+      .eq("initiative_id", initiativeId)
+      .order("created_at", { ascending: true }),
+    listHubspotPortals(workspaceId),
+  ]);
 
-  const list = tasks ?? [];
+  const list = tasksResult.data ?? [];
+  const portalById = new Map(portals.map((portal) => [portal.id, portal]));
 
   return (
     <Panel title="Tasks">
@@ -47,6 +55,7 @@ export default async function InitiativeTasksPage({
             <tr>
               <Th className="w-32">Status</Th>
               <Th>Título</Th>
+              <Th className="w-52">Portal</Th>
               <Th className="w-32">Criada em</Th>
             </tr>
           </thead>
@@ -64,6 +73,13 @@ export default async function InitiativeTasksPage({
                     {t.title}
                   </Link>
                 </Td>
+                <Td className="text-[11px]">
+                  {t.hubspot_connection_id ? (
+                    <PortalCell portal={portalById.get(t.hubspot_connection_id) ?? null} />
+                  ) : (
+                    <span className="text-warning">sem portal</span>
+                  )}
+                </Td>
                 <Td className="text-text-disabled">
                   {new Date(t.created_at).toLocaleDateString("pt-BR")}
                 </Td>
@@ -73,6 +89,31 @@ export default async function InitiativeTasksPage({
         </table>
       )}
     </Panel>
+  );
+}
+
+function PortalCell({
+  portal,
+}: {
+  portal:
+    | {
+        hubDomain: string | null;
+        hubId: string;
+        displayName: string | null;
+        portalType: string;
+        revokedAt: string | null;
+      }
+    | null;
+}) {
+  if (!portal) return <span className="text-warning">portal removido</span>;
+  return (
+    <span>
+      <span className="font-bold">
+        {HUBSPOT_PORTAL_TYPE_LABELS[portal.portalType] ?? portal.portalType}
+      </span>{" "}
+      · {portal.displayName ?? portal.hubDomain ?? `Hub ID ${portal.hubId}`}
+      {portal.revokedAt && <span className="text-warning"> · revogado</span>}
+    </span>
   );
 }
 

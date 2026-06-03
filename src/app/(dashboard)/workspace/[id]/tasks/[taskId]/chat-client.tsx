@@ -23,9 +23,9 @@ import type { MessageRow } from "./message-bubble";
 //     attached to the next user send, cleared if the input goes empty
 //   - drawer open/close state
 //
-// onApprove sends the approved tool_use metadata alongside the human-visible
-// approval text. The server executes that exact input through the approval
-// gate, avoiding a fragile "Claude must reconstruct the same JSON" roundtrip.
+// onApprove sends only metadata for the reviewed tool_use. The server executes
+// that exact input through the approval gate without adding a visible
+// "Aprovado" chat message.
 // =============================================================================
 
 type Props = {
@@ -34,6 +34,12 @@ type Props = {
   messages: MessageRow[];
   approvalsByToolUseId: Record<string, { expiresAt: string }>;
   contextFiles: DrawerContextFile[];
+  approvalTargetPortal: {
+    label: string;
+    typeLabel: string;
+    hubId: string;
+    multiplePortals: boolean;
+  } | null;
 };
 
 export function ChatClient({
@@ -42,6 +48,7 @@ export function ChatClient({
   messages,
   approvalsByToolUseId,
   contextFiles,
+  approvalTargetPortal,
 }: Props) {
   const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -70,7 +77,7 @@ export function ChatClient({
     router.refresh();
   }, [router]);
 
-  const { phase, streamingText, streamingToolCalls, error, sendMessage, cancel } = useChat({
+  const { phase, streamingText, streamingToolCalls, error, sendMessage, sendApproval, cancel } = useChat({
     taskId,
     onDone: handleDone,
   });
@@ -114,20 +121,16 @@ export function ChatClient({
       toolInput: unknown;
       assistantMessageId: string;
     }) => {
-      dispatchSend(
-        "Aprovado, prossiga.",
-        approval
-          ? {
-              source: "tool_approval",
-              tool_use_id: approval.toolUseId,
-              tool_name: approval.toolName,
-              tool_input: approval.toolInput,
-              assistant_message_id: approval.assistantMessageId,
-            }
-          : undefined,
-      );
+      if (!approval) return;
+      sendApproval({
+        source: "tool_approval",
+        tool_use_id: approval.toolUseId,
+        tool_name: approval.toolName,
+        tool_input: approval.toolInput,
+        assistant_message_id: approval.assistantMessageId,
+      });
     },
-    [dispatchSend],
+    [sendApproval],
   );
   const handleReject = useCallback(() => dispatchSend("Cancelar."), [dispatchSend]);
 
@@ -195,6 +198,8 @@ export function ChatClient({
         streamingToolCalls={streamingToolCalls}
         optimisticUserMessage={optimisticUserMessage}
         phase={phase}
+        approvalTargetPortal={approvalTargetPortal}
+        approvalBusy={phase === "sending" || phase === "streaming"}
         onApprove={handleApprove}
         onReject={handleReject}
       />

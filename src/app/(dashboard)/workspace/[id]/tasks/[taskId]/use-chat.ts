@@ -54,23 +54,33 @@ export function useChat({ taskId, onDone }: UseChatOptions) {
   // Refs let the long-running stream reader mutate state without re-creating
   // the reader on each render.
   const abortRef = useRef<AbortController | null>(null);
+  const inFlightRef = useRef(false);
 
   const resetStreamingState = useCallback(() => {
     setStreamingText("");
     setStreamingToolCalls([]);
   }, []);
 
-  const sendMessage = useCallback(
-    async (
-      content: string,
-      metadata?: SendMessageMetadata,
-      images: ChatImageAttachment[] = [],
-    ) => {
-      if (phase === "sending" || phase === "streaming") return;
-      const trimmed = content.trim();
-      if (!trimmed && images.length === 0) return;
+  const sendRequest = useCallback(
+    async (input: {
+      content: string;
+      metadata?: SendMessageMetadata;
+      images?: ChatImageAttachment[];
+      allowEmptyContent?: boolean;
+    }) => {
+      if (inFlightRef.current || phase === "sending" || phase === "streaming") return;
+      const images = input.images ?? [];
+      const metadata =
+        input.metadata && Object.keys(input.metadata).length > 0
+          ? input.metadata
+          : undefined;
+      const trimmed = input.content.trim();
+      if (!trimmed && images.length === 0 && !(input.allowEmptyContent && metadata)) {
+        return;
+      }
 
       setPhase("sending");
+      inFlightRef.current = true;
       setError(null);
       resetStreamingState();
 
@@ -82,7 +92,7 @@ export function useChat({ taskId, onDone }: UseChatOptions) {
         metadata?: SendMessageMetadata;
         images?: ChatImageAttachment[];
       } = { content: trimmed };
-      if (metadata && Object.keys(metadata).length > 0) {
+      if (metadata) {
         payload.metadata = metadata;
       }
       if (images.length > 0) {
@@ -98,6 +108,7 @@ export function useChat({ taskId, onDone }: UseChatOptions) {
           signal: controller.signal,
         });
       } catch (err) {
+        inFlightRef.current = false;
         setPhase("error");
         setError(err instanceof Error ? err.message : "Falha ao iniciar requisição.");
         return;
@@ -105,6 +116,7 @@ export function useChat({ taskId, onDone }: UseChatOptions) {
 
       if (!response.ok || !response.body) {
         const text = await response.text().catch(() => "");
+        inFlightRef.current = false;
         setPhase("error");
         setError(text || `Servidor retornou ${response.status}.`);
         return;
@@ -116,6 +128,7 @@ export function useChat({ taskId, onDone }: UseChatOptions) {
       const decoder = new TextDecoder();
       let buffer = "";
 
+      let finished = false;
       try {
         while (true) {
           const { done, value } = await reader.read();
@@ -142,8 +155,10 @@ export function useChat({ taskId, onDone }: UseChatOptions) {
       } catch (err) {
         if (controller.signal.aborted) {
           // User cancelled — server keeps working, but client stops reading.
+          inFlightRef.current = false;
           setPhase("idle");
         } else {
+          inFlightRef.current = false;
           setPhase("error");
           setError(err instanceof Error ? err.message : "Erro no stream.");
         }
@@ -212,13 +227,34 @@ export function useChat({ taskId, onDone }: UseChatOptions) {
       }
 
       function onDoneInternal() {
+        if (finished) return;
+        finished = true;
         abortRef.current = null;
+        inFlightRef.current = false;
         setPhase("idle");
         resetStreamingState();
         onDone();
       }
     },
     [taskId, phase, onDone, resetStreamingState],
+  );
+
+  const sendMessage = useCallback(
+    (
+      content: string,
+      metadata?: SendMessageMetadata,
+      images: ChatImageAttachment[] = [],
+    ) => {
+      sendRequest({ content, metadata, images });
+    },
+    [sendRequest],
+  );
+
+  const sendApproval = useCallback(
+    (metadata: SendMessageMetadata) => {
+      sendRequest({ content: "", metadata, allowEmptyContent: true });
+    },
+    [sendRequest],
   );
 
   const cancel = useCallback(() => {
@@ -231,6 +267,7 @@ export function useChat({ taskId, onDone }: UseChatOptions) {
     streamingToolCalls,
     error,
     sendMessage,
+    sendApproval,
     cancel,
   };
 }

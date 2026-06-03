@@ -25,7 +25,7 @@ const MAX_RECORDS_PER_CALL = 100;
 export const definition: Tool["definition"] = {
   name: "bulk_upsert_hubspot_objects",
   description:
-    "Cria/atualiza vários objetos HubSpot de uma vez via Batch API (max 100 por chamada). Match por `unique_property` (ex: 'email' para contatos). on_conflict: 'update' atualiza existentes (única opção no v1). Primeira chamada sem dry_run (ou true) → preview. Após 'Aprovado, prossiga.', reemita com dry_run: false. Para imports >100 registros, paginá-los em chamadas separadas; >500, sinalize ao usuário que será suportado em fase futura.",
+    "Cria/atualiza vários objetos HubSpot de uma vez via Batch API (max 100 por chamada). Match por `unique_property` (ex: 'email' para contatos). on_conflict: 'update' atualiza existentes (única opção no v1). Primeira chamada sem dry_run (ou true) → preview. A execução real acontece quando o usuário clica no botão Aprovar no card da tool. Para imports >100 registros, paginá-los em chamadas separadas; >500, sinalize ao usuário que será suportado em fase futura.",
   input_schema: {
     type: "object",
     properties: {
@@ -189,7 +189,7 @@ ${headerRow}
 ${separator}
 ${rows}${moreLine}
 
-Confirma? Responda "Aprovado, prossiga." para executar.`;
+Use o botão **Aprovar** no card desta tool para executar.`;
 }
 
 function formatValue(v: unknown): string {
