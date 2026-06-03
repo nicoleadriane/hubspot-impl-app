@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { recordAuditLog } from "./audit-log";
 import type { Tool, ToolContext, ToolResult, ToolResultContent } from "./tools/types";
-import { HUBSPOT_WRITE_TOOL_NAMES } from "./tools/types";
+import { getToolPolicyForAudit, scopeApprovalToHubspotConnection } from "./tools/policy";
 import { getToolUses } from "./message-blocks";
 
 // =============================================================================
@@ -139,6 +139,7 @@ async function runDryRun(
       result: { content: result.content, dry_run: true },
       isError: true,
       durationMs,
+      toolPolicy: getToolPolicyForAudit(input.toolUse.name),
     });
     return {
       mode: "blocked",
@@ -175,6 +176,7 @@ async function runDryRun(
     result: { content: result.content, dry_run: true },
     isError: false,
     durationMs,
+    toolPolicy: getToolPolicyForAudit(input.toolUse.name),
   });
 
   return { mode: "dry_run", preview: result.content, expiresAt, durationMs };
@@ -222,6 +224,7 @@ async function runReal(
       result: { content: message },
       isError: true,
       durationMs,
+      toolPolicy: getToolPolicyForAudit(input.toolUse.name),
     });
     return { mode: "blocked", reason: "no_pending_approval", message, durationMs };
   }
@@ -240,6 +243,7 @@ async function runReal(
       result: { content: rate.message },
       isError: true,
       durationMs,
+      toolPolicy: getToolPolicyForAudit(input.toolUse.name),
     });
     return { mode: "blocked", reason: rate.reason, message: rate.message, durationMs };
   }
@@ -276,6 +280,7 @@ async function runReal(
     result: { content: result.content, dry_run: false },
     isError: result.isError,
     durationMs,
+    toolPolicy: getToolPolicyForAudit(input.toolUse.name),
   });
 
   if (result.isError) {
@@ -290,7 +295,7 @@ async function runReal(
 }
 
 function hubspotApprovalConnectionId(toolName: string, ctx: ToolContext): string | null {
-  return HUBSPOT_WRITE_TOOL_NAMES.has(toolName) ? ctx.hubspotConnectionId : null;
+  return scopeApprovalToHubspotConnection(toolName) ? ctx.hubspotConnectionId : null;
 }
 
 // -- Canonical hash (internal) ----------------------------------------------
@@ -381,10 +386,16 @@ async function checkAndIncrementRate(input: {
 }
 
 function countWrites(toolUse: { name: string; input: unknown }): number {
-  if (toolUse.name !== "bulk_upsert_hubspot_objects") return 1;
   if (!isObj(toolUse.input)) return 1;
-  const records = (toolUse.input as { records?: unknown }).records;
-  return Array.isArray(records) ? Math.max(1, records.length) : 1;
+  if (toolUse.name === "bulk_upsert_hubspot_objects") {
+    const records = (toolUse.input as { records?: unknown }).records;
+    return Array.isArray(records) ? Math.max(1, records.length) : 1;
+  }
+  if (toolUse.name === "bulk_create_hubspot_properties") {
+    const properties = (toolUse.input as { properties?: unknown }).properties;
+    return Array.isArray(properties) ? Math.max(1, properties.length) : 1;
+  }
+  return 1;
 }
 
 // -- Safe execution wrapper --------------------------------------------------

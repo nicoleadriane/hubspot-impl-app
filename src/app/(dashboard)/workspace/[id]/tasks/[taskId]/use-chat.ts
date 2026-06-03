@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import type { ChatEvent } from "@/lib/claude/chat-events";
 import type { ChatImageAttachment } from "@/lib/claude/image-attachments";
+import type { ToolPolicy } from "@/lib/claude/tools/policy";
 
 // =============================================================================
 // Streaming chat hook. Consumes the SSE stream from
@@ -32,6 +33,7 @@ export type StreamingToolCall = {
   status: "running" | "success" | "error" | "pending_approval";
   result?: unknown;
   durationMs?: number;
+  toolPolicy?: ToolPolicy;
   pendingApproval?: { expiresAt: string };
 };
 
@@ -203,6 +205,7 @@ export function useChat({ taskId, onDone }: UseChatOptions) {
                 status,
                 result: e.result,
                 durationMs: e.durationMs,
+                toolPolicy: e.toolPolicy,
                 pendingApproval: e.pendingApproval,
               },
             ]);

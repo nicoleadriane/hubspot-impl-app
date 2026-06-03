@@ -51,42 +51,6 @@ export type Tool = {
   execute: (input: unknown, ctx: ToolContext) => Promise<ToolResult>;
 };
 
-// Tools that need write-side machinery declare themselves here. The executor
-// uses this set in PR 7 to force dry_run on the first attempt and route
-// through pending_write_approvals. Read tools pass straight through.
-export const WRITE_TOOL_NAMES = new Set<string>([
-  "update_client_context",
-  "create_hubspot_object",
-  "update_hubspot_object",
-  "bulk_upsert_hubspot_objects",
-  "create_hubspot_property",
-  "bulk_create_hubspot_properties",
-]);
-
-export const HUBSPOT_TOOL_NAMES = new Set<string>([
-  "search_hubspot_objects",
-  "get_hubspot_object",
-  "list_hubspot_properties",
-  "list_hubspot_owners",
-  "search_hubspot_lists",
-  "get_hubspot_list",
-  "list_hubspot_workflows",
-  "get_hubspot_workflow",
-  "create_hubspot_object",
-  "update_hubspot_object",
-  "bulk_upsert_hubspot_objects",
-  "create_hubspot_property",
-  "bulk_create_hubspot_properties",
-]);
-
-export const HUBSPOT_WRITE_TOOL_NAMES = new Set<string>([
-  "create_hubspot_object",
-  "update_hubspot_object",
-  "bulk_upsert_hubspot_objects",
-  "create_hubspot_property",
-  "bulk_create_hubspot_properties",
-]);
-
 // Hard cap on tool_result text size, per plan D4d. Anything larger gets
 // truncated by the executor with a marker. Document/image blocks pass
 // through (they're references, not content).

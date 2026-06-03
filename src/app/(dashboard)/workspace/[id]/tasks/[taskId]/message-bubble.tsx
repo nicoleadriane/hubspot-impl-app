@@ -11,6 +11,7 @@ import {
   getWebSearchResults,
   type ImageBlock,
 } from "@/lib/claude/message-blocks";
+import { routesThroughWriteGate } from "@/lib/claude/tools/policy";
 import { normalizeGfmTables } from "@/lib/markdown/normalize-gfm-tables";
 import { formatCost } from "@/lib/format/cost";
 import { ToolCard, type ToolCardState } from "./tool-card";
@@ -233,7 +234,7 @@ function deriveToolCardState(
   }
   if (!match) return "running";
   if (
-    APPROVAL_GATED_TOOL_NAMES.has(toolName) &&
+    routesThroughWriteGate(toolName) &&
     !match.isError &&
     isDryRunPreview(match.content)
   ) {
@@ -241,15 +242,6 @@ function deriveToolCardState(
   }
   return match.isError ? "error" : "success";
 }
-
-const APPROVAL_GATED_TOOL_NAMES = new Set([
-  "update_client_context",
-  "create_hubspot_object",
-  "update_hubspot_object",
-  "bulk_upsert_hubspot_objects",
-  "create_hubspot_property",
-  "bulk_create_hubspot_properties",
-]);
 
 function isDryRunPreview(content: unknown): boolean {
   if (typeof content === "string") {

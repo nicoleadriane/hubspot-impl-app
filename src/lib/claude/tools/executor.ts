@@ -1,8 +1,10 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { recordAuditLog } from "../audit-log";
 import { attemptWriteTool } from "../write-approval-gate";
+import { getToolPolicy, requiresHubspotConnection, routesThroughWriteGate } from "./policy";
+import type { ToolPolicy } from "./policy";
 import type { Tool, ToolContext, ToolResult, ToolResultBlock, ToolResultContent } from "./types";
-import { HUBSPOT_TOOL_NAMES, MAX_TOOL_RESULT_BYTES, WRITE_TOOL_NAMES } from "./types";
+import { MAX_TOOL_RESULT_BYTES } from "./types";
 
 // =============================================================================
 // Tool executor.
@@ -28,6 +30,7 @@ export type ExecutedToolResult = {
   block: Anthropic.Messages.ToolResultBlockParam;
   durationMs: number;
   isError: boolean;
+  toolPolicy?: ToolPolicy;
   // Populated when this execution was a dry-run that created (or refreshed)
   // a pending_write_approvals row. The chat loop forwards this to the SSE
   // client so the UI can render the [Aprovar]/[Rejeitar] card immediately
@@ -38,6 +41,7 @@ export type ExecutedToolResult = {
 export async function executeToolUse(input: ExecuteToolUseInput): Promise<ExecutedToolResult> {
   const { toolUse, ctx, catalog } = input;
   const tool = catalog.find((t) => t.definition.name === toolUse.name);
+  const toolPolicy = getToolPolicy(toolUse.name) ?? undefined;
 
   const startedAt = Date.now();
 
@@ -52,15 +56,17 @@ export async function executeToolUse(input: ExecuteToolUseInput): Promise<Execut
       result: { content },
       isError: true,
       durationMs: Date.now() - startedAt,
+      toolPolicy,
     });
     return {
       block: { type: "tool_result", tool_use_id: toolUse.id, content, is_error: true },
       durationMs: Date.now() - startedAt,
       isError: true,
+      toolPolicy,
     };
   }
 
-  if (HUBSPOT_TOOL_NAMES.has(toolUse.name) && !ctx.hubspotConnectionId) {
+  if (requiresHubspotConnection(toolUse.name) && !ctx.hubspotConnectionId) {
     const content =
       "Esta entrega não tem portal HubSpot definido. Escolha o portal no cabeçalho do chat antes de executar tools HubSpot.";
     await recordAuditLog({
@@ -72,16 +78,22 @@ export async function executeToolUse(input: ExecuteToolUseInput): Promise<Execut
       result: { content },
       isError: true,
       durationMs: Date.now() - startedAt,
+      toolPolicy,
     });
     return {
       block: { type: "tool_result", tool_use_id: toolUse.id, content, is_error: true },
       durationMs: Date.now() - startedAt,
       isError: true,
+      toolPolicy,
     };
   }
 
-  if (WRITE_TOOL_NAMES.has(toolUse.name)) {
-    return adaptGateResult(toolUse.id, await attemptWriteTool({ tool, toolUse, ctx }));
+  if (routesThroughWriteGate(toolUse.name)) {
+    return adaptGateResult(
+      toolUse.id,
+      toolPolicy,
+      await attemptWriteTool({ tool, toolUse, ctx }),
+    );
   }
 
   // -------- Read tool path --------
@@ -105,6 +117,7 @@ export async function executeToolUse(input: ExecuteToolUseInput): Promise<Execut
     result: { content: capped.content },
     isError: capped.isError,
     durationMs,
+    toolPolicy,
   });
 
   return {
@@ -119,6 +132,7 @@ export async function executeToolUse(input: ExecuteToolUseInput): Promise<Execut
     },
     durationMs,
     isError: capped.isError,
+    toolPolicy,
   };
 }
 
@@ -128,6 +142,7 @@ export async function executeToolUse(input: ExecuteToolUseInput): Promise<Execut
 // Claude so it can re-prompt or back off).
 function adaptGateResult(
   toolUseId: string,
+  toolPolicy: ToolPolicy | undefined,
   attempt: Awaited<ReturnType<typeof attemptWriteTool>>,
 ): ExecutedToolResult {
   switch (attempt.mode) {
@@ -142,6 +157,7 @@ function adaptGateResult(
         },
         durationMs: attempt.durationMs,
         isError: false,
+        toolPolicy,
         pendingApproval: { expiresAt: attempt.expiresAt },
       };
     }
@@ -156,6 +172,7 @@ function adaptGateResult(
         },
         durationMs: attempt.durationMs,
         isError: false,
+        toolPolicy,
       };
     }
     case "blocked": {
@@ -168,6 +185,7 @@ function adaptGateResult(
         },
         durationMs: attempt.durationMs,
         isError: true,
+        toolPolicy,
       };
     }
   }

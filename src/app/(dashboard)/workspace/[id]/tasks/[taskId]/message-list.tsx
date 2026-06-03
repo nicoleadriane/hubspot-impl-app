@@ -224,6 +224,7 @@ function StreamingTurn({
               state={tc.status}
               result={tc.result}
               durationMs={tc.durationMs}
+              toolPolicy={tc.toolPolicy}
               approval={
                 tc.pendingApproval
                   ? {

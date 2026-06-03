@@ -469,6 +469,7 @@ async function executeApprovedToolUse(input: {
     result: result.block.content,
     is_error: result.isError,
     durationMs: result.durationMs,
+    toolPolicy: result.toolPolicy,
     pendingApproval: result.pendingApproval,
   });
 
