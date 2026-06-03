@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import type { ToolPolicy } from "./tools/policy";
 
 // =============================================================================
 // Wire format for the SSE stream from POST /api/tasks/[taskId]/messages.
@@ -19,6 +20,7 @@ export type ChatEvent =
       result: unknown;
       is_error: boolean;
       durationMs: number;
+      toolPolicy?: ToolPolicy;
       // Set when this execution was a forced dry-run that left a
       // pending_write_approvals row. UI uses it to render the
       // [Aprovar]/[Rejeitar] card immediately.

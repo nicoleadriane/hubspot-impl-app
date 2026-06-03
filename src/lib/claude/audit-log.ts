@@ -1,4 +1,5 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import type { ToolPolicyAuditSnapshot } from "./tools/policy";
 
 // =============================================================================
 // Centralised writer for audit_log rows. Mirrors persistUsage in
@@ -20,6 +21,7 @@ export async function recordAuditLog(input: {
   result: unknown;
   isError: boolean;
   durationMs?: number;
+  toolPolicy?: ToolPolicyAuditSnapshot | null;
 }): Promise<void> {
   const admin = createSupabaseAdminClient();
   const { error } = await admin.from("audit_log").insert({
@@ -27,7 +29,7 @@ export async function recordAuditLog(input: {
     user_id: input.userId,
     tool_name: input.toolName,
     input: input.input as never,
-    result: input.result as never,
+    result: attachToolPolicy(input.result, input.toolPolicy) as never,
     is_error: input.isError,
     duration_ms: input.durationMs,
     claude_message_id: input.claudeMessageId,
@@ -35,4 +37,15 @@ export async function recordAuditLog(input: {
   if (error) {
     console.error("[audit_log] insert failed:", error.message);
   }
+}
+
+function attachToolPolicy(
+  result: unknown,
+  toolPolicy: ToolPolicyAuditSnapshot | null | undefined,
+): unknown {
+  if (!toolPolicy) return result;
+  return {
+    payload: result,
+    tool_policy: toolPolicy,
+  };
 }

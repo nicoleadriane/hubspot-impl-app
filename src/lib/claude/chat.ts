@@ -4,6 +4,7 @@ import { recordAuditLog } from "./audit-log";
 import { buildSystemPrompt, type BuildSystemPromptInput } from "./system-prompt";
 import { buildToolCatalog, getToolDefinitions } from "./tools";
 import { executeToolUse } from "./tools/executor";
+import { getToolPolicyForAudit } from "./tools/policy";
 import { getServerToolUses, getToolUses, getWebSearchResults } from "./message-blocks";
 import { persistUsage } from "./usage-metrics";
 import { getProvider, resolveModel } from "./providers";
@@ -191,6 +192,7 @@ export async function runChatLoop(input: RunChatLoopInput): Promise<void> {
           result: result.block.content,
           is_error: result.isError,
           durationMs: result.durationMs,
+          toolPolicy: result.toolPolicy,
           pendingApproval: result.pendingApproval,
         });
         return result.block;
@@ -284,6 +286,7 @@ async function auditServerToolUses(input: {
       input: use.input,
       result: rawResult,
       isError,
+      toolPolicy: getToolPolicyForAudit(use.name),
     });
 
     emit({
@@ -295,6 +298,7 @@ async function auditServerToolUses(input: {
       result: rawResult,
       is_error: isError,
       durationMs: 0, // server-side; we don't have Anthropic's timing
+      toolPolicy: getToolPolicyForAudit(use.name) ?? undefined,
     });
   }
 }

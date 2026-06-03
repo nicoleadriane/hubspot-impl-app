@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { getToolPolicy, type ToolPolicy } from "@/lib/claude/tools/policy";
 
 // =============================================================================
 // Visual representation of a single tool call (one tool_use + its matching
@@ -29,6 +30,7 @@ type Props = {
   state: ToolCardState;
   result?: unknown;
   durationMs?: number;
+  toolPolicy?: ToolPolicy;
   // Required when state === "pending_approval".
   approval?: {
     expiresAt: string;
@@ -80,7 +82,15 @@ const TONE: Record<
   },
 };
 
-export function ToolCard({ name, input, state, result, durationMs, approval }: Props) {
+export function ToolCard({
+  name,
+  input,
+  state,
+  result,
+  durationMs,
+  toolPolicy,
+  approval,
+}: Props) {
   // Pending-approval and expired cards default to expanded so the preview is
   // visible without an extra click.
   const [expanded, setExpanded] = useState(
@@ -88,6 +98,7 @@ export function ToolCard({ name, input, state, result, durationMs, approval }: P
   );
   const tone = TONE[state];
   const copy = getToolCopy(name);
+  const policy = toolPolicy ?? getToolPolicy(name);
 
   return (
     <div className="my-1 text-[11px] bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker">
@@ -113,6 +124,7 @@ export function ToolCard({ name, input, state, result, durationMs, approval }: P
 
       {expanded && (
         <div className="px-2 py-1 space-y-1 bg-surface">
+          {policy && <PolicyLine policy={policy} />}
           <Section label="Input">
             <pre className="whitespace-pre-wrap break-words font-mono text-[10px] max-h-48 overflow-y-auto">
               {formatPayload(input)}
@@ -183,6 +195,44 @@ function getToolCopy(name: string): { approveLabel: string } {
     return { approveLabel: "Salvar no contexto" };
   }
   return { approveLabel: "Aprovar" };
+}
+
+function PolicyLine({ policy }: { policy: ToolPolicy }) {
+  return (
+    <div className="flex flex-wrap gap-x-3 gap-y-1 border border-border-dark bg-bg px-2 py-1 text-[10px]">
+      <span>
+        <span className="text-text-disabled">Tipo:</span>{" "}
+        <span className="font-bold">{policy.labels.action}</span>
+      </span>
+      <span>
+        <span className="text-text-disabled">Alvo:</span>{" "}
+        <span className="font-bold">{policy.labels.target}</span>
+      </span>
+      <span>
+        <span className="text-text-disabled">Risco:</span>{" "}
+        <span className={`font-bold ${riskClass(policy.riskLevel)}`}>
+          {policy.labels.risk}
+        </span>
+      </span>
+      <span>
+        <span className="text-text-disabled">Aprovação:</span>{" "}
+        <span className="font-bold">{policy.labels.approval}</span>
+      </span>
+      {policy.isBulk && <span className="text-warning font-bold">bulk</span>}
+      {policy.isDestructive && <span className="text-warning font-bold">destrutiva</span>}
+    </div>
+  );
+}
+
+function riskClass(risk: ToolPolicy["riskLevel"]): string {
+  switch (risk) {
+    case "high":
+      return "text-warning";
+    case "medium":
+      return "text-warning";
+    case "low":
+      return "text-success";
+  }
 }
 
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
