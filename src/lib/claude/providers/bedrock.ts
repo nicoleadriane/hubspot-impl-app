@@ -1,3 +1,13 @@
+import {
+  BedrockRuntimeClient,
+  ConverseCommand,
+  type BedrockRuntimeClientConfig,
+  type ContentBlock,
+  type ConverseCommandInput,
+  type ConverseCommandOutput,
+  type Message,
+  type Tool,
+} from "@aws-sdk/client-bedrock-runtime";
 import type {
   ProviderAdapter,
   ProviderAssistantMessage,
@@ -11,12 +21,11 @@ import type {
 import { PROVIDER_CAPABILITIES } from "./registry.ts";
 
 // =============================================================================
-// BedrockProvider skeleton.
+// BedrockProvider.
 //
-// This adapter intentionally does not import the AWS SDK yet. It defines the
-// app-side Bedrock runtime contract and accepts an injected Converse client so
-// tests can validate request/response translation without network credentials.
-// The next slice wires @aws-sdk/client-bedrock-runtime into this interface.
+// This adapter maps the app's Anthropic-compatible wire format into Amazon
+// Bedrock Converse. The provider remains unavailable in registry.ts until
+// credentials, streaming, pricing, and production smoke tests are complete.
 // =============================================================================
 
 export const BEDROCK_MODEL_ID_ENV = {
@@ -48,78 +57,66 @@ export type BedrockCredentialSource =
   | "web_identity"
   | "runtime_default_chain";
 
+export type BedrockRuntimeReadyConfig = Extract<BedrockRuntimeConfig, { ok: true }>;
+
 export type BedrockConverseClient = {
   converse(input: BedrockConverseInput): Promise<BedrockConverseResponse>;
 };
 
-export type BedrockConverseInput = {
-  modelId: string;
-  system?: Array<{ text: string }>;
-  messages: BedrockMessage[];
-  inferenceConfig: {
-    maxTokens: number;
-    stopSequences?: string[];
-  };
-  toolConfig?: {
-    tools: BedrockTool[];
-  };
-};
-
-export type BedrockMessage = {
-  role: "user" | "assistant";
-  content: BedrockContentBlock[];
-};
-
-export type BedrockContentBlock =
-  | { text: string }
-  | { toolUse: { toolUseId: string; name: string; input: unknown } }
-  | {
-      toolResult: {
-        toolUseId: string;
-        status?: "success" | "error";
-        content: Array<{ text: string }>;
-      };
-    };
-
-export type BedrockTool = {
-  toolSpec: {
-    name: string;
-    description?: string;
-    inputSchema: { json: unknown };
-  };
-};
-
-export type BedrockConverseResponse = {
-  output?: {
-    message?: {
-      role?: "assistant";
-      content?: BedrockResponseContentBlock[];
-    };
-  };
-  stopReason?: string;
-  usage?: {
-    inputTokens?: number;
-    outputTokens?: number;
-    totalTokens?: number;
-  };
-};
-
-export type BedrockResponseContentBlock =
-  | { text: string }
-  | { toolUse: { toolUseId: string; name: string; input: unknown } };
+export type BedrockConverseInput = ConverseCommandInput;
+export type BedrockConverseResponse = ConverseCommandOutput;
+export type BedrockMessage = Message;
+export type BedrockContentBlock = ContentBlock;
+export type BedrockTool = Tool;
+export type BedrockResponseContentBlock = ContentBlock;
+type BedrockToolUseInput = NonNullable<
+  Extract<ContentBlock, { toolUse: unknown }>["toolUse"]
+>["input"];
+type BedrockToolInputSchema = NonNullable<
+  Extract<Tool, { toolSpec: unknown }>["toolSpec"]
+>["inputSchema"];
+type BedrockToolSchemaJson = Extract<BedrockToolInputSchema, { json: unknown }>["json"];
 
 const CAPABILITIES: ProviderCapabilities = PROVIDER_CAPABILITIES.bedrock;
+
+export class AwsBedrockConverseClient implements BedrockConverseClient {
+  private readonly runtimeClient: BedrockRuntimeClient;
+
+  constructor(runtimeClient: BedrockRuntimeClient) {
+    this.runtimeClient = runtimeClient;
+  }
+
+  async converse(input: BedrockConverseInput): Promise<BedrockConverseResponse> {
+    return this.runtimeClient.send(new ConverseCommand(input));
+  }
+}
 
 export class BedrockProvider implements ProviderAdapter {
   readonly id = "bedrock" as const;
   readonly capabilities = CAPABILITIES;
 
   private readonly client: BedrockConverseClient | null;
+  private readonly configurationError: Error | null;
   private readonly env: BedrockEnv;
 
-  constructor(options: { client?: BedrockConverseClient; env?: BedrockEnv } = {}) {
-    this.client = options.client ?? null;
+  constructor(options: { client?: BedrockConverseClient | null; env?: BedrockEnv } = {}) {
     this.env = options.env ?? process.env;
+
+    if ("client" in options) {
+      this.client = options.client ?? null;
+      this.configurationError = null;
+      return;
+    }
+
+    const config = readBedrockRuntimeConfig(this.env);
+    if (!config.ok) {
+      this.client = null;
+      this.configurationError = new Error(renderMissingBedrockConfigError(config.missing));
+      return;
+    }
+
+    this.client = createAwsBedrockConverseClient(this.env, config);
+    this.configurationError = null;
   }
 
   streamChatTurn(input: ProviderRequest): ProviderTurn {
@@ -133,8 +130,9 @@ export class BedrockProvider implements ProviderAdapter {
 
   async createMessage(input: ProviderRequest): Promise<ProviderAssistantMessage> {
     if (!this.client) {
-      throw new Error(
-        "BedrockProvider ainda não tem cliente AWS configurado. Injete um BedrockConverseClient ou implemente a fatia de AWS SDK antes de ativar Bedrock.",
+      throw (
+        this.configurationError ??
+        new Error("BedrockProvider não tem cliente Converse configurado.")
       );
     }
 
@@ -149,6 +147,43 @@ export class BedrockProvider implements ProviderAdapter {
     // flipping PROVIDER_AVAILABLE.bedrock to true.
     return 0;
   }
+}
+
+export function createAwsBedrockConverseClient(
+  env: BedrockEnv = process.env,
+  config: BedrockRuntimeReadyConfig = requireBedrockRuntimeConfig(env),
+): BedrockConverseClient {
+  return new AwsBedrockConverseClient(
+    new BedrockRuntimeClient(toBedrockRuntimeClientConfig(config, env)),
+  );
+}
+
+export function requireBedrockRuntimeConfig(env: BedrockEnv = process.env): BedrockRuntimeReadyConfig {
+  const config = readBedrockRuntimeConfig(env);
+  if (!config.ok) {
+    throw new Error(renderMissingBedrockConfigError(config.missing));
+  }
+  return config;
+}
+
+export function toBedrockRuntimeClientConfig(
+  config: BedrockRuntimeReadyConfig,
+  env: BedrockEnv = process.env,
+): BedrockRuntimeClientConfig {
+  const clientConfig: BedrockRuntimeClientConfig = { region: config.region };
+  const accessKeyId = env.AWS_ACCESS_KEY_ID?.trim();
+  const secretAccessKey = env.AWS_SECRET_ACCESS_KEY?.trim();
+  const sessionToken = env.AWS_SESSION_TOKEN?.trim();
+
+  if (accessKeyId && secretAccessKey) {
+    clientConfig.credentials = {
+      accessKeyId,
+      secretAccessKey,
+      ...(sessionToken ? { sessionToken } : {}),
+    };
+  }
+
+  return clientConfig;
 }
 
 export function readBedrockRuntimeConfig(env: BedrockEnv = process.env): BedrockRuntimeConfig {
@@ -226,7 +261,10 @@ export function fromBedrockConverseResponse(
   response: BedrockConverseResponse,
   model: string,
 ): ProviderAssistantMessage {
-  const content = (response.output?.message?.content ?? []).map(toProviderContentBlock);
+  const content = (getBedrockResponseContent(response) ?? []).flatMap((block) => {
+    const mapped = toProviderContentBlock(block);
+    return mapped ? [mapped] : [];
+  });
   const usage = {
     input_tokens: response.usage?.inputTokens ?? 0,
     output_tokens: response.usage?.outputTokens ?? 0,
@@ -271,7 +309,7 @@ function toBedrockContentBlocks(content: ProviderMessageParam["content"]): Bedro
           toolUse: {
             toolUseId: block.id,
             name: block.name,
-            input: block.input,
+            input: block.input as BedrockToolUseInput,
           },
         });
         break;
@@ -302,22 +340,32 @@ function toBedrockTool(tool: {
     toolSpec: {
       name: tool.name,
       description: tool.description,
-      inputSchema: { json: tool.input_schema },
+      inputSchema: { json: tool.input_schema as BedrockToolSchemaJson },
     },
   };
 }
 
-function toProviderContentBlock(block: BedrockResponseContentBlock): ProviderContentBlockParam {
-  if ("text" in block) {
+function toProviderContentBlock(
+  block: BedrockResponseContentBlock,
+): ProviderContentBlockParam | null {
+  if ("text" in block && typeof block.text === "string") {
     return { type: "text", text: block.text };
   }
 
+  if (!("toolUse" in block) || !block.toolUse) return null;
+
   return {
     type: "tool_use",
-    id: block.toolUse.toolUseId,
-    name: block.toolUse.name,
+    id: block.toolUse.toolUseId ?? "bedrock_tool_use",
+    name: block.toolUse.name ?? "unknown_tool",
     input: block.toolUse.input,
   };
+}
+
+function getBedrockResponseContent(response: BedrockConverseResponse): ContentBlock[] {
+  const output = response.output;
+  if (!output || !("message" in output) || !output.message?.content) return [];
+  return output.message.content;
 }
 
 function renderToolResultContent(content: unknown): string {
@@ -365,6 +413,10 @@ function firstPresent(...values: Array<string | undefined>): string | null {
     if (trimmed) return trimmed;
   }
   return null;
+}
+
+function renderMissingBedrockConfigError(missing: string[]): string {
+  return `Configuração Bedrock incompleta. Configure ${missing.join(", ")} antes de ativar AWS Bedrock.`;
 }
 
 async function* emptyProviderEvents(): AsyncIterable<ProviderStreamEvent> {

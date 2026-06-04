@@ -222,11 +222,13 @@ Atualização 2026-06-03: Bedrock e Vertex AI entraram como provider ids conheci
 
 Atualização 2026-06-04: `BedrockProvider` ganhou skeleton testado com cliente Converse injetável, tradução texto/tool básica e validação de env/model aliases. Ainda não importa AWS SDK e ainda fica indisponível no registry.
 
+Atualização 2026-06-04: `BedrockProvider` agora importa `@aws-sdk/client-bedrock-runtime`, cria `BedrockRuntimeClient` quando `AWS_REGION`/model IDs estão configurados, e mantém testes sem rede via cliente Converse injetável. Bedrock continua com `PROVIDER_AVAILABLE.bedrock = false`; próxima etapa é smoke test não-streaming com credenciais reais antes de streaming/ativação.
+
 **Estrutura mantida no código** ([providers/](../src/lib/claude/providers/), providers sem adapter com dropdown disabled e "(em breve)"). Ativar um provider no futuro é:
 
 1. Criar `src/lib/claude/providers/X.ts` implementando a interface `ProviderAdapter` (ADR 0004)
 2. Adicionar/confirmar case no `getProvider()` switch + `PROVIDER_MODELS[X]`
-3. Para Bedrock: plugar `@aws-sdk/client-bedrock-runtime` no `BedrockConverseClient`, configurar credenciais/região/model IDs e smoke test não-streaming
+3. Para Bedrock: configurar credenciais/região/model IDs no ambiente e rodar smoke test não-streaming com `ConverseCommand`
 4. Configurar smoke test de streaming + tool use antes de uso real no chat
 5. Flip `PROVIDER_AVAILABLE[X] = true`
 6. (Se for provider sem capabilities Anthropic-only) Branch em `ToolContext.providerId` em `read_workspace_context_file` pra PDFs, ou desligar tools incompatíveis

@@ -3,8 +3,10 @@ import test from "node:test";
 import {
   BedrockProvider,
   readBedrockRuntimeConfig,
+  requireBedrockRuntimeConfig,
   resolveBedrockModelId,
   toBedrockConverseInput,
+  toBedrockRuntimeClientConfig,
   type BedrockConverseClient,
   type BedrockConverseInput,
 } from "./bedrock.ts";
@@ -55,6 +57,28 @@ test("resolves Bedrock model aliases from env vars", () => {
   assert.throws(
     () => resolveBedrockModelId("bedrock/claude-haiku", {}),
     /Configure BEDROCK_CLAUDE_HAIKU_MODEL_ID/,
+  );
+});
+
+test("builds AWS BedrockRuntimeClient config from validated env", () => {
+  const runtimeConfig = requireBedrockRuntimeConfig({
+    ...ENV,
+    AWS_SESSION_TOKEN: "test-session",
+  });
+
+  assert.deepEqual(
+    toBedrockRuntimeClientConfig(runtimeConfig, {
+      ...ENV,
+      AWS_SESSION_TOKEN: "test-session",
+    }),
+    {
+      region: "us-east-1",
+      credentials: {
+        accessKeyId: "test-key",
+        secretAccessKey: "test-secret",
+        sessionToken: "test-session",
+      },
+    },
   );
 });
 
@@ -158,12 +182,12 @@ test("BedrockProvider uses injected Converse client and maps response back", asy
   assert.deepEqual(await streamed.finalMessage(), message);
 });
 
-test("BedrockProvider stays inert without an injected runtime client", async () => {
-  const provider = new BedrockProvider({ env: ENV });
+test("BedrockProvider reports missing runtime config before execution", async () => {
+  const provider = new BedrockProvider({ env: {} });
 
   await assert.rejects(
     () => provider.createMessage(buildProviderRequest()),
-    /ainda não tem cliente AWS configurado/,
+    /Configuração Bedrock incompleta/,
   );
 });
 
