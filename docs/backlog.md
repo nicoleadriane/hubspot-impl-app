@@ -220,12 +220,15 @@ PRs 15 + 17 do plano de maio. Decidido em sessão de 2026-05-21 que **não vale 
 
 Atualização 2026-06-03: Bedrock e Vertex AI entraram como provider ids conhecidos no schema e no catálogo, mas continuam com `PROVIDER_AVAILABLE[id] = false` até os adapters e credenciais existirem. A regra é: schema pode conhecer o provider; runtime só usa quando o registry disser que está disponível.
 
+Atualização 2026-06-04: `BedrockProvider` ganhou skeleton testado com cliente Converse injetável, tradução texto/tool básica e validação de env/model aliases. Ainda não importa AWS SDK e ainda fica indisponível no registry.
+
 **Estrutura mantida no código** ([providers/](../src/lib/claude/providers/), providers sem adapter com dropdown disabled e "(em breve)"). Ativar um provider no futuro é:
 
 1. Criar `src/lib/claude/providers/X.ts` implementando a interface `ProviderAdapter` (ADR 0004)
 2. Adicionar/confirmar case no `getProvider()` switch + `PROVIDER_MODELS[X]`
-3. Configurar credenciais e smoke test de streaming + tool use
-4. Flip `PROVIDER_AVAILABLE[X] = true`
-5. (Se for provider sem capabilities Anthropic-only) Branch em `ToolContext.providerId` em `read_workspace_context_file` pra PDFs, ou desligar tools incompatíveis
+3. Para Bedrock: plugar `@aws-sdk/client-bedrock-runtime` no `BedrockConverseClient`, configurar credenciais/região/model IDs e smoke test não-streaming
+4. Configurar smoke test de streaming + tool use antes de uso real no chat
+5. Flip `PROVIDER_AVAILABLE[X] = true`
+6. (Se for provider sem capabilities Anthropic-only) Branch em `ToolContext.providerId` em `read_workspace_context_file` pra PDFs, ou desligar tools incompatíveis
 
 **Trigger pra reativar:** demanda de cliente por Bedrock/Vertex, Anthropic price hike >2×, deprecação de Sonnet/Opus sem replacement claro, ou demanda específica por open-source.
