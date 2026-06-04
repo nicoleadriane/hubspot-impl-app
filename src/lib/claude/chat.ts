@@ -8,7 +8,7 @@ import { getToolPolicyForAudit } from "./tools/policy";
 import { getServerToolUses, getToolUses, getWebSearchResults } from "./message-blocks";
 import { persistUsage } from "./usage-metrics";
 import { getProvider, resolveModel } from "./providers";
-import type { ChatProvider, ProviderId } from "./providers";
+import type { ProviderAdapter, ProviderId } from "./providers";
 import type { ChatEvent } from "./chat-events";
 
 // =============================================================================
@@ -30,9 +30,9 @@ import type { ChatEvent } from "./chat-events";
 // audit_log.claude_message_id and workspaces.context_updated_by_message_id
 // (update_client_context tool).
 //
-// The ChatProvider seam (plan D-PV1) keeps this loop provider-agnostic.
+// The ProviderAdapter contract (plan D-PV1) keeps this loop provider-agnostic.
 // AnthropicProvider applies cache markers + injects web_search internally;
-// future providers (Ollama) translate at their own boundary.
+// future providers translate at their own boundary.
 // =============================================================================
 
 // Safety net: an unbounded tool loop is a bug or a runaway model. 25 rounds
@@ -303,6 +303,6 @@ async function auditServerToolUses(input: {
   }
 }
 
-export type { ChatProvider };
+export type { ProviderAdapter };
 export type { ChatEvent };
 export { resolveModel };

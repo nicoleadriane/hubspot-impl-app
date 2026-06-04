@@ -8,7 +8,7 @@ import { getFastModel, getProvider } from "../providers";
 //   - Assistant prefill "Título: " + stop_sequence "\n" forces single-line
 //     output that the model completes after the prefix
 //
-// Routes through the ChatProvider seam (plan D-PV1). Used by the task
+// Routes through the ProviderAdapter contract (plan D-PV1). Used by the task
 // creation form when the user submits a description without a title. Failure
 // paths fall back to a truncated description in the caller — never blocks
 // task creation.

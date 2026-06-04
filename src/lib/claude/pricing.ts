@@ -1,7 +1,7 @@
 // =============================================================================
 // Per-model pricing rates and cost computation. Lives outside the providers
 // (PR 14+) so PR 13's cost-visibility work doesn't depend on the abstraction
-// landing first. When the ChatProvider seam arrives, providers may delegate
+// landing first. ProviderAdapter implementations may delegate
 // to this module or implement provider-specific cost logic.
 //
 // Rates are USD per 1M tokens. Because of unit alignment

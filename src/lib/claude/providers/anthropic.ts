@@ -6,10 +6,10 @@ import {
 } from "../cache-control";
 import { computeCostMicroUsd } from "../pricing";
 import type {
-  ChatProvider,
-  ChatTurnHandle,
-  ChatTurnInput,
+  ProviderAdapter,
   ProviderCapabilities,
+  ProviderRequest,
+  ProviderTurn,
 } from "./types";
 
 // =============================================================================
@@ -43,7 +43,7 @@ const CAPABILITIES: ProviderCapabilities = {
   parallelToolUse: true,
 };
 
-export class AnthropicProvider implements ChatProvider {
+export class AnthropicProvider implements ProviderAdapter {
   readonly id = "anthropic" as const;
   readonly capabilities = CAPABILITIES;
 
@@ -55,7 +55,7 @@ export class AnthropicProvider implements ChatProvider {
     this.client = client ?? new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   }
 
-  streamChatTurn(input: ChatTurnInput): ChatTurnHandle {
+  streamChatTurn(input: ProviderRequest): ProviderTurn {
     const { system, tools, messages, betas } = this.prepareRequest(input);
 
     const stream = this.client.messages.stream(
@@ -76,7 +76,7 @@ export class AnthropicProvider implements ChatProvider {
     };
   }
 
-  async createMessage(input: ChatTurnInput): Promise<Anthropic.Messages.Message> {
+  async createMessage(input: ProviderRequest): Promise<Anthropic.Messages.Message> {
     const { system, tools, messages, betas } = this.prepareRequest(input);
 
     return this.client.messages.create(
@@ -104,7 +104,7 @@ export class AnthropicProvider implements ChatProvider {
   // Bundles all Anthropic-specific transformations (cache markers, web_search
   // injection, beta headers) so streamChatTurn and createMessage share one
   // path. Returns SDK-ready params.
-  private prepareRequest(input: ChatTurnInput) {
+  private prepareRequest(input: ProviderRequest) {
     const system = applySystemPromptCacheMarkers(input.systemBlocks);
 
     const localTools = input.tools ?? [];
