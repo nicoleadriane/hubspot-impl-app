@@ -222,7 +222,7 @@ Atualização 2026-06-03: Bedrock e Vertex AI entraram como provider ids conheci
 
 **Estrutura mantida no código** ([providers/](../src/lib/claude/providers/), providers sem adapter com dropdown disabled e "(em breve)"). Ativar um provider no futuro é:
 
-1. Criar `src/lib/claude/providers/X.ts` implementando a interface `ChatProvider`
+1. Criar `src/lib/claude/providers/X.ts` implementando a interface `ProviderAdapter` (ADR 0004)
 2. Adicionar/confirmar case no `getProvider()` switch + `PROVIDER_MODELS[X]`
 3. Configurar credenciais e smoke test de streaming + tool use
 4. Flip `PROVIDER_AVAILABLE[X] = true`

@@ -14,6 +14,7 @@ import {
   validateInitiativeProviderModel,
   validateTaskModel,
 } from "./registry.ts";
+import type { ProviderAdapter, ProviderAssistantMessage, ProviderRequest } from "./types.ts";
 
 test("declares catalog metadata for every provider id", () => {
   for (const providerId of PROVIDER_IDS) {
@@ -69,4 +70,41 @@ test("server validation rejects unavailable providers even when schema knows the
       error: "Provider Vertex AI ainda não está disponível.",
     },
   );
+});
+
+test("provider adapter contract exposes the methods the chat loop depends on", async () => {
+  const assistantMessage = {
+    id: "msg_test",
+    type: "message",
+    role: "assistant",
+    content: [],
+    model: "test-model",
+    stop_reason: "end_turn",
+    stop_sequence: null,
+    usage: { input_tokens: 1, output_tokens: 1 },
+  } as ProviderAssistantMessage;
+
+  const provider: ProviderAdapter = {
+    id: "anthropic",
+    capabilities: PROVIDER_CAPABILITIES.anthropic,
+    streamChatTurn() {
+      return {
+        events: {
+          async *[Symbol.asyncIterator]() {
+            // no stream events needed for this contract test
+          },
+        },
+        finalMessage: async () => assistantMessage,
+      };
+    },
+    createMessage: async () => assistantMessage,
+    computeCostMicroUsd: () => 0,
+  };
+
+  assert.equal(provider.id, "anthropic");
+  assert.deepEqual(provider.capabilities, PROVIDER_CAPABILITIES.anthropic);
+  assert.equal(typeof provider.streamChatTurn, "function");
+  assert.equal(typeof provider.createMessage, "function");
+  assert.equal(typeof provider.computeCostMicroUsd, "function");
+  assert.equal((await provider.createMessage({} as ProviderRequest)).id, "msg_test");
 });
