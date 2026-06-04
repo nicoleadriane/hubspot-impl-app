@@ -59,8 +59,11 @@ migrates terminology to `ProviderAdapter`.
 ## Next slices
 
 1. Implement the Bedrock adapter behind this contract while keeping
-   `PROVIDER_AVAILABLE.bedrock = false`.
-2. Add env/config validation for Bedrock credentials and region.
+   `PROVIDER_AVAILABLE.bedrock = false`. Done in the 2026-06-04 skeleton:
+   `BedrockProvider` maps app requests/responses through an injected Converse
+   client but does not import the AWS SDK yet.
+2. Add the AWS SDK runtime client and env/config validation for Bedrock
+   credentials and region.
 3. Add a smoke test path that exercises a non-streaming Bedrock call.
 4. Flip Bedrock availability only after credentials and production smoke test
    are confirmed.

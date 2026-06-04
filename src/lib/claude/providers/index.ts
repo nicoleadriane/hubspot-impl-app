@@ -1,4 +1,5 @@
 import { AnthropicProvider } from "./anthropic";
+import { BedrockProvider } from "./bedrock";
 import { isProviderAvailable, PROVIDER_LABELS } from "./registry";
 import type { ProviderAdapter, ProviderId } from "./types";
 
@@ -32,9 +33,11 @@ export function getProvider(id: ProviderId): ProviderAdapter {
       provider = new AnthropicProvider();
       break;
     case "ollama":
-    case "bedrock":
     case "vertex":
       throw new Error(`Provider ${PROVIDER_LABELS[id]} está registrado, mas não tem adapter.`);
+    case "bedrock":
+      provider = new BedrockProvider();
+      break;
     default: {
       const exhaustive: never = id;
       throw new Error(`Unknown provider: ${String(exhaustive)}`);
