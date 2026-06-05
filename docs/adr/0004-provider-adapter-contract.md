@@ -69,6 +69,12 @@ migrates terminology to `ProviderAdapter`.
 3. Add a smoke test path that exercises a non-streaming Bedrock call. Done
    2026-06-04: `npm run bedrock:smoke` calls `BedrockProvider.createMessage`
    outside the UI and documents required env in `docs/bedrock-smoke-test.md`.
-4. Flip Bedrock availability only after credentials and production smoke test
-   are confirmed.
-5. Repeat the same adapter path for Vertex AI.
+4. Confirm real Bedrock credentials and model access. Done 2026-06-04 for local
+   runtime: Haiku and Sonnet smoke tests passed via `us.*` inference profiles in
+   `us-east-2`; matching env vars were added to Vercel Production.
+5. Add a production-only Bedrock health check before exposing the provider in
+   the UI.
+6. Add streaming/tool-use smoke coverage and a regional pricing table.
+7. Flip Bedrock availability only after production smoke, streaming, tool use,
+   and pricing are confirmed.
+8. Repeat the same adapter path for Vertex AI.
