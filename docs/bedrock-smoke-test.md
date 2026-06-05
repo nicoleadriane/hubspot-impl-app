@@ -109,3 +109,11 @@ model. Haiku remains explicitly testable with `model=haiku`.
 - `bedrock/claude-sonnet`: passed with response `ok`
 - Region: `us-east-2`
 - Credential source: env
+
+2026-06-05 production smoke results:
+
+- Deployment: `https://hubspot-impl-app.vercel.app`
+- `bedrock/claude-sonnet`: passed with HTTP 200 and response `ok`
+- `bedrock/claude-haiku`: blocked by AWS Marketplace/subscription access for
+  the runtime IAM user
+- Bedrock remains disabled in the product UI

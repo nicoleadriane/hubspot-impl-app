@@ -74,7 +74,9 @@ migrates terminology to `ProviderAdapter`.
    `us-east-2`; matching env vars were added to Vercel Production.
 5. Add a production-only Bedrock health check before exposing the provider in
    the UI. The route must be token-protected, return only non-secret metadata,
-   and stay independent from `PROVIDER_AVAILABLE.bedrock`.
+   and stay independent from `PROVIDER_AVAILABLE.bedrock`. Done 2026-06-05:
+   production Sonnet health passed; Haiku is still blocked by AWS
+   Marketplace/subscription access.
 6. Add streaming/tool-use smoke coverage and a regional pricing table.
 7. Flip Bedrock availability only after production smoke, streaming, tool use,
    and pricing are confirmed.

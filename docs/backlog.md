@@ -232,6 +232,8 @@ Atualização 2026-06-05: próxima fatia é um health check de produção proteg
 
 Atualização 2026-06-05: durante a validação local desta fatia, Sonnet continuou passando no smoke real; Haiku retornou erro AWS Marketplace/subscription para o IAM runtime user. Não habilitar Haiku no produto até confirmar a assinatura/acesso no console AWS. O health check de produção usa Sonnet como default e mantém Haiku testável explicitamente.
 
+Atualização 2026-06-05: health check de produção publicado e validado no Vercel. `npm run bedrock:prod-smoke` retornou 200/`ok` para Sonnet no alias `https://hubspot-impl-app.vercel.app`. O teste explícito de Haiku em produção continuou bloqueado por AWS Marketplace/subscription; registrar como pendência antes de expor Haiku na UI.
+
 **Estrutura mantida no código** ([providers/](../src/lib/claude/providers/), providers sem adapter com dropdown disabled e "(em breve)"). Ativar um provider no futuro é:
 
 1. Criar `src/lib/claude/providers/X.ts` implementando a interface `ProviderAdapter` (ADR 0004)
