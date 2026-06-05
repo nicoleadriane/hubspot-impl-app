@@ -73,7 +73,8 @@ migrates terminology to `ProviderAdapter`.
    runtime: Haiku and Sonnet smoke tests passed via `us.*` inference profiles in
    `us-east-2`; matching env vars were added to Vercel Production.
 5. Add a production-only Bedrock health check before exposing the provider in
-   the UI.
+   the UI. The route must be token-protected, return only non-secret metadata,
+   and stay independent from `PROVIDER_AVAILABLE.bedrock`.
 6. Add streaming/tool-use smoke coverage and a regional pricing table.
 7. Flip Bedrock availability only after production smoke, streaming, tool use,
    and pricing are confirmed.
