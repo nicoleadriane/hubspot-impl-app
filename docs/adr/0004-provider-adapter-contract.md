@@ -66,7 +66,9 @@ migrates terminology to `ProviderAdapter`.
    credentials and region. Done 2026-06-04: `BedrockProvider` imports
    `@aws-sdk/client-bedrock-runtime` and creates a `BedrockRuntimeClient` when
    config is complete.
-3. Add a smoke test path that exercises a non-streaming Bedrock call.
+3. Add a smoke test path that exercises a non-streaming Bedrock call. Done
+   2026-06-04: `npm run bedrock:smoke` calls `BedrockProvider.createMessage`
+   outside the UI and documents required env in `docs/bedrock-smoke-test.md`.
 4. Flip Bedrock availability only after credentials and production smoke test
    are confirmed.
 5. Repeat the same adapter path for Vertex AI.

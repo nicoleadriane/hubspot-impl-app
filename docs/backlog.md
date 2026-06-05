@@ -224,11 +224,13 @@ Atualização 2026-06-04: `BedrockProvider` ganhou skeleton testado com cliente 
 
 Atualização 2026-06-04: `BedrockProvider` agora importa `@aws-sdk/client-bedrock-runtime`, cria `BedrockRuntimeClient` quando `AWS_REGION`/model IDs estão configurados, e mantém testes sem rede via cliente Converse injetável. Bedrock continua com `PROVIDER_AVAILABLE.bedrock = false`; próxima etapa é smoke test não-streaming com credenciais reais antes de streaming/ativação.
 
+Atualização 2026-06-04: criado `npm run bedrock:smoke` para exercitar uma chamada Bedrock `ConverseCommand` não-streaming fora da UI. O comando carrega `.env.local`, imprime somente metadados não secretos e falha cedo quando envs obrigatórias estão ausentes. Ver `docs/bedrock-smoke-test.md`.
+
 **Estrutura mantida no código** ([providers/](../src/lib/claude/providers/), providers sem adapter com dropdown disabled e "(em breve)"). Ativar um provider no futuro é:
 
 1. Criar `src/lib/claude/providers/X.ts` implementando a interface `ProviderAdapter` (ADR 0004)
 2. Adicionar/confirmar case no `getProvider()` switch + `PROVIDER_MODELS[X]`
-3. Para Bedrock: configurar credenciais/região/model IDs no ambiente e rodar smoke test não-streaming com `ConverseCommand`
+3. Para Bedrock: configurar credenciais/região/model IDs no ambiente e rodar `npm run bedrock:smoke` localmente e em ambiente de produção
 4. Configurar smoke test de streaming + tool use antes de uso real no chat
 5. Flip `PROVIDER_AVAILABLE[X] = true`
 6. (Se for provider sem capabilities Anthropic-only) Branch em `ToolContext.providerId` em `read_workspace_context_file` pra PDFs, ou desligar tools incompatíveis
