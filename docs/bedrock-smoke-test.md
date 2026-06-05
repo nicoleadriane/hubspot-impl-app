@@ -52,6 +52,15 @@ The app has production Vercel env vars configured, but Bedrock remains disabled
 in the UI until a production-only health check, streaming smoke, tool-use smoke,
 and pricing are complete.
 
+The production health route is protected by a bearer token:
+
+```env
+BEDROCK_HEALTH_TOKEN=
+```
+
+Do not put this token in the URL. Pass it through the `Authorization: Bearer`
+header or use the production smoke script below.
+
 ## Run
 
 Default model alias is `bedrock/claude-haiku`:
@@ -74,6 +83,23 @@ npm run bedrock:smoke -- --prompt="Responda apenas: ok"
 
 Success means the app can complete one non-streaming Bedrock call. The next
 slice after this is streaming/tool-use smoke, not UI activation.
+
+## Production smoke
+
+After Vercel has `BEDROCK_HEALTH_TOKEN` and the Bedrock runtime envs configured,
+and after the health route is deployed, run:
+
+```bash
+npm run bedrock:prod-smoke
+npm run bedrock:prod-smoke -- --model=haiku
+```
+
+The script calls `GET /api/internal/bedrock-health` with an authorization header.
+The route returns only non-secret health metadata and remains separate from the
+provider availability flag.
+
+The production route defaults to Sonnet because it is the primary high-quality
+model. Haiku remains explicitly testable with `model=haiku`.
 
 ## Current validation
 

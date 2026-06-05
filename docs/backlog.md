@@ -228,6 +228,10 @@ Atualização 2026-06-04: criado `npm run bedrock:smoke` para exercitar uma cham
 
 Atualização 2026-06-04: acesso Anthropic no Bedrock liberado na AWS, credenciais IAM mínimas criadas para runtime, envs Bedrock adicionadas em `.env.local` e no Vercel Production. Smoke local passou para Haiku e Sonnet usando inference profile IDs `us.anthropic...` em `us-east-2`. Bedrock continua indisponível na UI até smoke/health check de produção, streaming, tool use e pricing.
 
+Atualização 2026-06-05: próxima fatia é um health check de produção protegido por `BEDROCK_HEALTH_TOKEN` em `/api/internal/bedrock-health`, mais script `npm run bedrock:prod-smoke`. Esse endpoint valida as envs Bedrock no runtime do Vercel sem habilitar Bedrock na UI e sem expor secrets.
+
+Atualização 2026-06-05: durante a validação local desta fatia, Sonnet continuou passando no smoke real; Haiku retornou erro AWS Marketplace/subscription para o IAM runtime user. Não habilitar Haiku no produto até confirmar a assinatura/acesso no console AWS. O health check de produção usa Sonnet como default e mantém Haiku testável explicitamente.
+
 **Estrutura mantida no código** ([providers/](../src/lib/claude/providers/), providers sem adapter com dropdown disabled e "(em breve)"). Ativar um provider no futuro é:
 
 1. Criar `src/lib/claude/providers/X.ts` implementando a interface `ProviderAdapter` (ADR 0004)
