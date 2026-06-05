@@ -17,9 +17,17 @@ Configure these in `.env.local` for local smoke, and later in Vercel before a
 production smoke:
 
 ```env
-BEDROCK_AWS_REGION=us-east-1
+BEDROCK_AWS_REGION=us-east-2
 BEDROCK_CLAUDE_SONNET_MODEL_ID=
 BEDROCK_CLAUDE_HAIKU_MODEL_ID=
+```
+
+For Anthropic models that require cross-region inference profiles, use the
+profile ID instead of the base model ID:
+
+```env
+BEDROCK_CLAUDE_HAIKU_MODEL_ID=us.anthropic.claude-haiku-4-5-20251001-v1:0
+BEDROCK_CLAUDE_SONNET_MODEL_ID=us.anthropic.claude-sonnet-4-5-20250929-v1:0
 ```
 
 Credentials may come from AWS env vars, AWS profile, web identity, or the
@@ -32,6 +40,17 @@ AWS_SESSION_TOKEN=
 ```
 
 Never commit real credential values.
+
+## IAM policy notes
+
+For the current `us-east-2` setup, the IAM policy must allow invoking the
+`us.*` inference profile ARNs in the AWS account and the underlying Anthropic
+foundation model ARNs in the routed US regions. Keep the policy scoped to the
+specific Haiku/Sonnet model IDs instead of granting broad Bedrock access.
+
+The app has production Vercel env vars configured, but Bedrock remains disabled
+in the UI until a production-only health check, streaming smoke, tool-use smoke,
+and pricing are complete.
 
 ## Run
 
@@ -55,3 +74,12 @@ npm run bedrock:smoke -- --prompt="Responda apenas: ok"
 
 Success means the app can complete one non-streaming Bedrock call. The next
 slice after this is streaming/tool-use smoke, not UI activation.
+
+## Current validation
+
+2026-06-04 local smoke results:
+
+- `bedrock/claude-haiku`: passed with response `ok`
+- `bedrock/claude-sonnet`: passed with response `ok`
+- Region: `us-east-2`
+- Credential source: env

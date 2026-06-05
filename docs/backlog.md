@@ -226,13 +226,16 @@ Atualização 2026-06-04: `BedrockProvider` agora importa `@aws-sdk/client-bedro
 
 Atualização 2026-06-04: criado `npm run bedrock:smoke` para exercitar uma chamada Bedrock `ConverseCommand` não-streaming fora da UI. O comando carrega `.env.local`, imprime somente metadados não secretos e falha cedo quando envs obrigatórias estão ausentes. Ver `docs/bedrock-smoke-test.md`.
 
+Atualização 2026-06-04: acesso Anthropic no Bedrock liberado na AWS, credenciais IAM mínimas criadas para runtime, envs Bedrock adicionadas em `.env.local` e no Vercel Production. Smoke local passou para Haiku e Sonnet usando inference profile IDs `us.anthropic...` em `us-east-2`. Bedrock continua indisponível na UI até smoke/health check de produção, streaming, tool use e pricing.
+
 **Estrutura mantida no código** ([providers/](../src/lib/claude/providers/), providers sem adapter com dropdown disabled e "(em breve)"). Ativar um provider no futuro é:
 
 1. Criar `src/lib/claude/providers/X.ts` implementando a interface `ProviderAdapter` (ADR 0004)
 2. Adicionar/confirmar case no `getProvider()` switch + `PROVIDER_MODELS[X]`
-3. Para Bedrock: configurar credenciais/região/model IDs no ambiente e rodar `npm run bedrock:smoke` localmente e em ambiente de produção
+3. Para Bedrock: rodar health check/smoke controlado em produção com as envs já configuradas no Vercel
 4. Configurar smoke test de streaming + tool use antes de uso real no chat
-5. Flip `PROVIDER_AVAILABLE[X] = true`
-6. (Se for provider sem capabilities Anthropic-only) Branch em `ToolContext.providerId` em `read_workspace_context_file` pra PDFs, ou desligar tools incompatíveis
+5. Adicionar pricing regional Bedrock antes de mostrar custo real por mensagem
+6. Flip `PROVIDER_AVAILABLE[X] = true`
+7. (Se for provider sem capabilities Anthropic-only) Branch em `ToolContext.providerId` em `read_workspace_context_file` pra PDFs, ou desligar tools incompatíveis
 
 **Trigger pra reativar:** demanda de cliente por Bedrock/Vertex, Anthropic price hike >2×, deprecação de Sonnet/Opus sem replacement claro, ou demanda específica por open-source.
