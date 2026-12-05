@@ -28,6 +28,7 @@
         "crm.schemas.companies.write",
         "tickets",
         "crm.lists.read",
+        "crm.lists.write",
         "automation"
       ],
       "optionalScopes": [],
