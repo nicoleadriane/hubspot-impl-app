@@ -169,7 +169,10 @@ export default async function WorkspacePage({
           <strong className="text-warning">⚠</strong> {hubspotErrorText}
         </div>
       )}
-      {portalsNeedingReconnect.length > 0 && (
+      {/* Only the Workspace Owner can run the HubSpot OAuth flow (see
+          /api/hubspot/authorize), so only they see the reconnect warning.
+          Members would see an alert they can't act on. */}
+      {isOwner && portalsNeedingReconnect.length > 0 && (
         <div className="border border-warning bg-surface-raised p-2 text-[12px] space-y-1">
           <p>
             <strong className="text-warning">⚠ Permissões novas disponíveis.</strong>{" "}
@@ -177,10 +180,9 @@ export default async function WorkspacePage({
               ? "1 portal precisa ser reconectado"
               : `${portalsNeedingReconnect.length} portais precisam ser reconectados`}{" "}
             para o Claude usar os recursos novos (listas, tickets, workflows). Leva menos de 1
-            minuto e não apaga nada.
+            minuto e não apaga nada. Na HubSpot, entre com um usuário Super Admin do portal.
           </p>
-          {isOwner ? (
-            <ul className="list-disc ml-5">
+          <ul className="list-disc ml-5">
               {portalsNeedingReconnect.map((portal) => (
                 <li key={portal.id}>
                   <a href={reconnectHref(portal.hubId)} className="text-accent underline font-semibold">
@@ -192,12 +194,7 @@ export default async function WorkspacePage({
                   </span>
                 </li>
               ))}
-            </ul>
-          ) : (
-            <p className="text-text-disabled">
-              Peça ao dono deste workspace para clicar em Reconectar.
-            </p>
-          )}
+          </ul>
         </div>
       )}
       <Panel title={client?.name ?? workspace.name}>
@@ -269,7 +266,7 @@ export default async function WorkspacePage({
                   <Td>
                     {portal.revokedAt ? (
                       <span className="text-warning">revogado</span>
-                    ) : portal.missingScopes.length > 0 ? (
+                    ) : isOwner && portal.missingScopes.length > 0 ? (
                       <span
                         className="text-warning"
                         title={`Faltam: ${portal.missingScopes.join(", ")}`}
