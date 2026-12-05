@@ -28,6 +28,7 @@ export const HUBSPOT_REQUIRED_SCOPES = [
   "crm.schemas.tickets.read",
   "crm.schemas.tickets.write",
   "crm.lists.read",
+  "crm.lists.write",
 ] as const;
 
 // Optional scopes registered on the HubSpot app (replaced the legacy
