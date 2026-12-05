@@ -17,7 +17,11 @@ export const HUBSPOT_REQUIRED_SCOPES = [
   "crm.objects.companies.write",
   "crm.schemas.companies.read",
   "crm.schemas.companies.write",
-  "tickets",
+  "crm.objects.tickets.read",
+  "crm.objects.tickets.write",
+  "crm.schemas.tickets.read",
+  "crm.schemas.tickets.write",
   "crm.lists.read",
+  "crm.lists.write",
   "automation",
 ] as const;
