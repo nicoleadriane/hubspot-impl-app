@@ -12,30 +12,34 @@
         "https://hubspot-impl-app.vercel.app/api/hubspot/callback"
       ],
       "requiredScopes": [
-        "oauth",
-        "crm.objects.contacts.read",
-        "crm.objects.contacts.write",
-        "crm.schemas.contacts.read",
-        "crm.schemas.contacts.write",
-        "crm.objects.owners.read",
-        "crm.objects.deals.read",
-        "crm.objects.deals.write",
-        "crm.schemas.deals.read",
         "crm.schemas.deals.write",
-        "crm.objects.companies.read",
-        "crm.objects.companies.write",
-        "crm.schemas.companies.read",
-        "crm.schemas.companies.write",
-        "crm.objects.tickets.read",
         "crm.objects.tickets.write",
-        "crm.schemas.tickets.read",
+        "crm.objects.deals.write",
+        "crm.objects.tickets.read",
+        "oauth",
+        "crm.objects.contacts.write",
+        "crm.schemas.deals.read",
+        "crm.objects.contacts.read",
+        "crm.schemas.contacts.read",
+        "crm.objects.companies.write",
         "crm.schemas.tickets.write",
+        "crm.objects.deals.read",
+        "crm.schemas.tickets.read",
+        "crm.schemas.contacts.write",
         "crm.lists.read",
         "crm.lists.write",
-        "automation"
+        "crm.objects.companies.read",
+        "crm.objects.owners.read",
+        "crm.schemas.companies.write",
+        "crm.schemas.companies.read"
       ],
-      "optionalScopes": [],
-      "conditionallyRequiredScopes": []
+      "optionalScopes": [
+        "workflows.all.delete",
+        "workflows.all.publish",
+        "workflows.all.write",
+        "workflows.all.read",
+        "workflows.all.trigger"
+      ]
     },
     "permittedUrls": {
       "fetch": [
