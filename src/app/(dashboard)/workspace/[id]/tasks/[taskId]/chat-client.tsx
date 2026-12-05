@@ -190,7 +190,7 @@ export function ChatClient({
   }, []);
 
   return (
-    <div className="flex flex-col h-[calc(100vh-180px)] min-h-[420px] bg-surface border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark outline outline-1 outline-border-darker">
+    <div className="flex flex-col h-[calc(100vh-180px)] min-h-[420px] bg-surface border border-border ">
       <MessageList
         messages={messages}
         approvalsByToolUseId={approvalsByToolUseId}

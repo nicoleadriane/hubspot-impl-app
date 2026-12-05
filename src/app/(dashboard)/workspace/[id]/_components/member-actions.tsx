@@ -81,7 +81,7 @@ function InviteForm({ workspaceId }: { workspaceId: string }) {
           onChange={(e) => setEmailValue(e.target.value)}
           required
           placeholder="colega@exemplo.com"
-          className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker"
+          className="w-full px-2 py-1 bg-bg border border-border "
         />
       </label>
       <Button type="submit" disabled={pending}>

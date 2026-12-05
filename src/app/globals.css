@@ -1,56 +1,86 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens — see docs/adr/0009-modern-visual-direction.md.
+ *
+ * Neutral light base, white cards, one accent, soft status colors.
+ * Legacy token names (surface-raised, border-light/dark/darker,
+ * text-disabled) are kept so existing screens keep working while each
+ * screen is migrated; they now point at the modern palette.
+ */
 :root {
-  --bg: #ffffff;
-  --surface: #d4d0c8;
-  --surface-raised: #ececec;
-  --border-light: #ffffff;
-  --border-dark: #808080;
-  --border-darker: #000000;
-  --text-primary: #000000;
-  --text-disabled: #808080;
-  --accent: #000080;
+  --bg: #f6f7f9; /* page background */
+  --surface: #ffffff; /* cards, panels, inputs */
+  --surface-raised: #f2f4f7; /* subtle fills: hover, secondary areas */
+  --border: #e4e7ec;
+  --border-strong: #d0d5dd;
+  --border-light: var(--border);
+  --border-dark: var(--border);
+  --border-darker: var(--border-strong);
+  --text-primary: #1d2433;
+  --text-muted: #5b6474;
+  --text-disabled: var(--text-muted);
+  --accent: #4558d6;
+  --accent-hover: #3747b8;
   --accent-text: #ffffff;
-  --success: #2e7d32;
-  --warning: #c87800;
+  --accent-soft: #eef0fb;
+  --accent-soft-text: #2b3a99;
+  --success: #146c3e;
+  --success-soft: #e7f6ee;
+  --warning: #8a5000;
+  --warning-soft: #fff6e5;
+  --danger: #b42318;
+  --danger-soft: #fdecea;
+  --focus-ring: #4558d6;
 }
 
 [data-theme="dark"] {
-  --bg: #1a1a1a;
-  --surface: #2a2a2a;
-  --surface-raised: #333333;
-  --border-light: #555555;
-  --border-dark: #000000;
-  --border-darker: #000000;
-  --text-primary: #d4d0c8;
-  --text-disabled: #888880;
-  --accent: #1a3a6e;
-  --accent-text: #f0ece0;
-  --success: #4caf7d;
-  --warning: #c8b84a;
+  --bg: #0f1115;
+  --surface: #171a21;
+  --surface-raised: #1f2330;
+  --border: #2a2f3a;
+  --border-strong: #3a4150;
+  --text-primary: #e6e8ec;
+  --text-muted: #9aa3b2;
+  --accent: #8b98f0;
+  --accent-hover: #a3aef4;
+  --accent-text: #0b0d12;
+  --accent-soft: #252b48;
+  --accent-soft-text: #c3caf8;
+  --success: #5cc98d;
+  --success-soft: #16301f;
+  --warning: #e0b052;
+  --warning-soft: #33280f;
+  --danger: #f2877b;
+  --danger-soft: #3a1a17;
+  --focus-ring: #8b98f0;
 }
 
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-border-light: var(--border-light);
   --color-border-dark: var(--border-dark);
   --color-border-darker: var(--border-darker);
   --color-text-primary: var(--text-primary);
+  --color-text-muted: var(--text-muted);
   --color-text-disabled: var(--text-disabled);
   --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
   --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-soft-text: var(--accent-soft-text);
   --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
-  --font-sans: "MS Sans Serif", Tahoma, sans-serif;
-  --font-mono: "Courier New", monospace;
-  --radius: 0;
-}
-
-* {
-  border-radius: 0 !important;
-  box-shadow: none !important;
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 html,
@@ -58,8 +88,9 @@ body {
   background: var(--bg);
   color: var(--text-primary);
   font-family: var(--font-sans);
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 button {
@@ -72,18 +103,34 @@ textarea,
 select {
   font-family: inherit;
   font-size: inherit;
-  background: var(--bg);
+  background: var(--surface);
   color: var(--text-primary);
-  border: 1px solid var(--border-dark);
-  border-top-color: var(--border-darker);
-  border-left-color: var(--border-darker);
-  padding: 2px 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 6px 10px;
   outline: none;
+  transition: border-color 120ms, box-shadow 120ms;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  padding: 0;
+  accent-color: var(--accent);
 }
 
 input:focus,
 textarea:focus,
 select:focus {
-  outline: 1px dotted var(--text-primary);
-  outline-offset: -3px;
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 20%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+::placeholder {
+  color: var(--text-muted);
+  opacity: 0.8;
 }

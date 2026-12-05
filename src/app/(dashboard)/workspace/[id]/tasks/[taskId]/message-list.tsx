@@ -144,7 +144,7 @@ function OptimisticUserMessage({
   return (
     <div className="flex flex-col items-end my-2 max-w-full">
       <div
-        className={`max-w-[80%] bg-accent text-accent-text px-3 py-2 border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark outline outline-1 outline-border-darker${
+        className={`max-w-[80%] bg-accent text-accent-text px-3 py-2 rounded-2xl${
           failed ? " opacity-60" : ""
         }`}
       >
@@ -206,7 +206,7 @@ function StreamingTurn({
   return (
     <div className="flex flex-col items-start my-2 max-w-full">
       {text && (
-        <div className="max-w-[80%] bg-surface text-text-primary px-3 py-2 border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark outline outline-1 outline-border-darker">
+        <div className="max-w-[80%] bg-surface text-text-primary px-3 py-2 border border-border ">
           <div className="prose-chat text-[13px] leading-snug">
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
               {normalizeGfmTables(text)}

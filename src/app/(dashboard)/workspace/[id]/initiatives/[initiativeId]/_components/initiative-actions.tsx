@@ -184,7 +184,7 @@ export function InitiativeActions({
             value={providerLocal}
             onChange={onProviderChange}
             disabled={savingProvider || updatePending}
-            className="px-2 py-0.5 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker"
+            className="px-2 py-0.5 bg-bg border border-border "
           >
             {PROVIDER_IDS.map((id) => (
               <option key={id} value={id} disabled={!PROVIDER_AVAILABLE[id]}>
@@ -201,7 +201,7 @@ export function InitiativeActions({
             value={modelLocal}
             onChange={onModelChange}
             disabled={savingModel || savingProvider}
-            className="px-2 py-0.5 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker"
+            className="px-2 py-0.5 bg-bg border border-border "
           >
             <option value="">Default do provider</option>
             {modelsForProvider.map((m) => (
@@ -224,7 +224,7 @@ export function InitiativeActions({
           onClick={cancelProviderChange}
         >
           <div
-            className="bg-surface border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark p-4 max-w-md text-[12px] space-y-3"
+            className="bg-surface border border-border p-4 max-w-md text-[12px] space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
             <p className="font-bold">
