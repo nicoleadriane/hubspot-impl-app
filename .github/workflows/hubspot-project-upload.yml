@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Upload do projeto para a HubSpot (conta 24158721)
         uses: HubSpot/hubspot-project-actions/project-upload@v1.1.0
