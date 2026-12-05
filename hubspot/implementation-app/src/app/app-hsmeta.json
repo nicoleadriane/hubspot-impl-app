@@ -27,7 +27,6 @@
         "crm.schemas.tickets.read",
         "crm.schemas.contacts.write",
         "crm.lists.read",
-        "crm.lists.write",
         "crm.objects.companies.read",
         "crm.objects.owners.read",
         "crm.schemas.companies.write",
