@@ -12,6 +12,9 @@ export type HubspotTokens = {
   refreshToken: string;
   expiresAt: Date;
   scopes: string;
+  // HubSpot user who clicked "authorize" (from token introspection).
+  authorizedByEmail?: string | null;
+  authorizedByHubspotUserId?: string | null;
 };
 
 // Writes a HubSpot Connection for a Workspace. Used by both the initial OAuth
@@ -72,6 +75,8 @@ export async function upsertHubspotConnection(
         refresh_token: encrypt(tokens.refreshToken),
         expires_at: tokens.expiresAt.toISOString(),
         scopes: tokens.scopes,
+        authorized_by_email: tokens.authorizedByEmail ?? null,
+        authorized_by_hubspot_user_id: tokens.authorizedByHubspotUserId ?? null,
         last_refreshed_at: now,
         revoked_at: null,
       },

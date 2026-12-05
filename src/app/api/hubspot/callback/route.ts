@@ -125,6 +125,8 @@ export async function GET(req: NextRequest) {
       refreshToken: tokens.refresh_token,
       expiresAt: new Date(Date.now() + tokens.expires_in * 1000),
       scopes: hubInfo.scopes.join(" "),
+      authorizedByEmail: hubInfo.user ?? null,
+      authorizedByHubspotUserId: hubInfo.user_id != null ? String(hubInfo.user_id) : null,
     });
   } catch (err) {
     console.error("Persist HubSpot connection failed:", err);

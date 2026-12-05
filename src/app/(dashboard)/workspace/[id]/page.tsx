@@ -279,6 +279,11 @@ export default async function WorkspacePage({
                   </Td>
                   <Td className="text-text-disabled">
                     {new Date(portal.lastRefreshedAt).toLocaleString("pt-BR")}
+                    <div className="text-[10px]">
+                      {portal.authorizedByEmail
+                        ? `conectado por ${portal.authorizedByEmail}`
+                        : "conectado por: aparece após reconectar"}
+                    </div>
                   </Td>
                   <Td>
                     <div className="flex flex-col gap-0.5">
