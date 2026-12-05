@@ -27,6 +27,15 @@ import { MembersPanel } from "./_components/members-panel";
 // =============================================================================
 
 type Params = { id: string };
+type SearchParams = { hubspot_reconnected?: string; hubspot_error?: string };
+
+const HUBSPOT_ERROR_MESSAGES: Record<string, string> = {
+  wrong_portal:
+    "Você escolheu outro portal na tela da HubSpot. Nada foi alterado. Clique em Reconectar de novo e escolha o portal certo (confira o Hub ID).",
+  unknown_portal: "Esse portal não pertence a este workspace.",
+  invalid_grant: "A HubSpot não confirmou a autorização. Tente reconectar de novo.",
+  persist_failed: "A HubSpot autorizou, mas falhou ao salvar. Tente reconectar de novo.",
+};
 
 const CATEGORY_LABEL: Record<string, string> = {
   context: "context",
@@ -37,10 +46,13 @@ const CATEGORY_LABEL: Record<string, string> = {
 
 export default async function WorkspacePage({
   params,
+  searchParams,
 }: {
   params: Promise<Params>;
+  searchParams: Promise<SearchParams>;
 }) {
   const { id } = await params;
+  const query = await searchParams;
 
   const bundleResult = await loadWorkspaceBundle({ workspaceId: id });
   if (!bundleResult.ok) notFound();
@@ -123,9 +135,68 @@ export default async function WorkspacePage({
     .slice(0, 10);
   const initiativeCount = initiatives.length;
   const portalById = new Map(hubspotPortals.map((portal) => [portal.id, portal]));
+  const portalsNeedingReconnect = hubspotPortals.filter(
+    (portal) => !portal.revokedAt && portal.missingScopes.length > 0,
+  );
+  const reconnectHref = (hubId: string) =>
+    `/api/hubspot/authorize?workspaceId=${workspace.id}&hubId=${encodeURIComponent(hubId)}`;
+  const portalLabel = (portal: (typeof hubspotPortals)[number]) =>
+    portal.displayName ?? portal.hubDomain ?? `Hub ID ${portal.hubId}`;
+  const reconnectedPortal = query.hubspot_reconnected
+    ? hubspotPortals.find((portal) => portal.hubId === query.hubspot_reconnected)
+    : undefined;
+  const hubspotErrorText = query.hubspot_error
+    ? (HUBSPOT_ERROR_MESSAGES[query.hubspot_error] ?? "Algo deu errado ao reconectar. Tente de novo.")
+    : null;
 
   return (
     <div className="space-y-4 w-full">
+      {reconnectedPortal && (
+        <div className="border border-border-darker bg-surface-raised p-2 text-[12px]">
+          <strong>✓</strong> Portal {portalLabel(reconnectedPortal)} (Hub ID{" "}
+          {reconnectedPortal.hubId}) reconectado.
+          {reconnectedPortal.missingScopes.length > 0 && (
+            <>
+              {" "}
+              Ainda faltam permissões: {reconnectedPortal.missingScopes.join(", ")}. Quem
+              autorizou precisa ser Super Admin do portal.
+            </>
+          )}
+        </div>
+      )}
+      {hubspotErrorText && (
+        <div className="border border-warning bg-surface-raised p-2 text-[12px]">
+          <strong className="text-warning">⚠</strong> {hubspotErrorText}
+        </div>
+      )}
+      {/* Only the Workspace Owner can run the HubSpot OAuth flow (see
+          /api/hubspot/authorize), so only they see the reconnect warning.
+          Members would see an alert they can't act on. */}
+      {isOwner && portalsNeedingReconnect.length > 0 && (
+        <div className="border border-warning bg-surface-raised p-2 text-[12px] space-y-1">
+          <p>
+            <strong className="text-warning">⚠ Permissões novas disponíveis.</strong>{" "}
+            {portalsNeedingReconnect.length === 1
+              ? "1 portal precisa ser reconectado"
+              : `${portalsNeedingReconnect.length} portais precisam ser reconectados`}{" "}
+            para o Claude usar os recursos novos (listas, tickets, workflows). Leva menos de 1
+            minuto e não apaga nada. Na HubSpot, entre com um usuário Super Admin do portal.
+          </p>
+          <ul className="list-disc ml-5">
+              {portalsNeedingReconnect.map((portal) => (
+                <li key={portal.id}>
+                  <a href={reconnectHref(portal.hubId)} className="text-accent underline font-semibold">
+                    Reconectar {portalLabel(portal)}
+                  </a>{" "}
+                  <span className="text-text-disabled">
+                    · na tela da HubSpot, escolha o portal com Hub ID{" "}
+                    <span className="font-mono">{portal.hubId}</span>
+                  </span>
+                </li>
+              ))}
+          </ul>
+        </div>
+      )}
       <Panel title={client?.name ?? workspace.name}>
         <div className="text-[11px] text-text-disabled mb-2">
           Workspace ID: <span className="font-mono">{workspace.id}</span>
@@ -167,9 +238,9 @@ export default async function WorkspacePage({
                 <Th>Portal</Th>
                 <Th className="w-32">Tipo</Th>
                 <Th className="w-28">Hub ID</Th>
-                <Th className="w-28">Status</Th>
+                <Th className="w-40">Status</Th>
                 <Th className="w-36">Atualizado</Th>
-                <Th className="w-28"> </Th>
+                <Th className="w-44"> </Th>
               </tr>
             </thead>
             <tbody>
@@ -195,6 +266,13 @@ export default async function WorkspacePage({
                   <Td>
                     {portal.revokedAt ? (
                       <span className="text-warning">revogado</span>
+                    ) : isOwner && portal.missingScopes.length > 0 ? (
+                      <span
+                        className="text-warning"
+                        title={`Faltam: ${portal.missingScopes.join(", ")}`}
+                      >
+                        permissões novas disponíveis
+                      </span>
                     ) : (
                       <span>conectado</span>
                     )}
@@ -203,16 +281,31 @@ export default async function WorkspacePage({
                     {new Date(portal.lastRefreshedAt).toLocaleString("pt-BR")}
                   </Td>
                   <Td>
-                    {!portal.revokedAt && (
-                      <a
-                        href={`https://app.hubspot.com/contacts/${portal.hubId}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-accent underline font-semibold"
-                      >
-                        abrir portal HubSpot
-                      </a>
-                    )}
+                    <div className="flex flex-col gap-0.5">
+                      {!portal.revokedAt && (
+                        <a
+                          href={`https://app.hubspot.com/contacts/${portal.hubId}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-accent underline font-semibold"
+                        >
+                          abrir portal HubSpot
+                        </a>
+                      )}
+                      {isOwner && (
+                        <a
+                          href={reconnectHref(portal.hubId)}
+                          className={
+                            portal.revokedAt || portal.missingScopes.length > 0
+                              ? "text-accent underline font-semibold"
+                              : "text-text-disabled underline text-[11px]"
+                          }
+                          title={`Reautorizar este portal na HubSpot. Na tela da HubSpot, escolha o Hub ID ${portal.hubId}.`}
+                        >
+                          reconectar
+                        </a>
+                      )}
+                    </div>
                   </Td>
                 </tr>
               ))}

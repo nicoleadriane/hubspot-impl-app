@@ -2,7 +2,11 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 // Signed cookie carrying the workspace id + CSRF nonce between /authorize and /callback.
 // Format: base64url(JSON payload) + "." + base64url(HMAC-SHA256(payloadB64, OAUTH_STATE_SECRET))
-// Payload: { workspaceId, nonce, redirectUri, exp }
+// Payload: { workspaceId, nonce, redirectUri, exp, expectedHubId?, userId? }
+//   expectedHubId — set by the "Reconectar" button: the callback refuses to
+//                   save a different Portal than the one being reconnected.
+//   userId        — who started the flow (already checked as Workspace Owner
+//                   in /authorize); used for the audit log in /callback.
 
 const COOKIE_TTL_SECONDS = 600;
 export const STATE_COOKIE_NAME = "hs_oauth_state";
@@ -12,6 +16,15 @@ type StatePayload = {
   nonce: string;
   redirectUri: string;
   exp: number;
+  expectedHubId?: string;
+  userId?: string;
+};
+
+export type VerifiedState = {
+  workspaceId: string;
+  redirectUri: string;
+  expectedHubId: string | null;
+  userId: string | null;
 };
 
 function getSecret(): Buffer {
@@ -31,6 +44,7 @@ function sign(payloadB64: string): string {
 export function createState(
   workspaceId: string,
   redirectUri: string,
+  options: { expectedHubId?: string | null; userId?: string | null } = {},
 ): { cookieValue: string; nonce: string } {
   const nonce = randomBytes(16).toString("base64url");
   const payload: StatePayload = {
@@ -38,6 +52,8 @@ export function createState(
     nonce,
     redirectUri,
     exp: Math.floor(Date.now() / 1000) + COOKIE_TTL_SECONDS,
+    ...(options.expectedHubId ? { expectedHubId: options.expectedHubId } : {}),
+    ...(options.userId ? { userId: options.userId } : {}),
   };
   const payloadB64 = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return { cookieValue: `${payloadB64}.${sign(payloadB64)}`, nonce };
@@ -46,7 +62,7 @@ export function createState(
 export function verifyState(
   cookieValue: string,
   expectedNonce: string,
-): { workspaceId: string; redirectUri: string } | null {
+): VerifiedState | null {
   const [payloadB64, sig] = cookieValue.split(".");
   if (!payloadB64 || !sig) return null;
 
@@ -71,7 +87,12 @@ export function verifyState(
 
   if (!payload.redirectUri) return null;
 
-  return { workspaceId: payload.workspaceId, redirectUri: payload.redirectUri };
+  return {
+    workspaceId: payload.workspaceId,
+    redirectUri: payload.redirectUri,
+    expectedHubId: payload.expectedHubId ?? null,
+    userId: payload.userId ?? null,
+  };
 }
 
 function secureAttr(): string {

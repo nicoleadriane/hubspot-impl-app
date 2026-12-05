@@ -15,7 +15,8 @@ import type { ToolPolicyAuditSnapshot } from "./tools/policy";
 export async function recordAuditLog(input: {
   workspaceId: string;
   userId: string;
-  claudeMessageId: string;
+  // Null for events outside a chat turn (e.g. HubSpot OAuth reconnect).
+  claudeMessageId: string | null;
   toolName: string;
   input: unknown;
   result: unknown;

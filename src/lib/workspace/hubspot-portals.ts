@@ -1,4 +1,5 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getMissingHubspotScopes } from "@/lib/hubspot/scopes";
 
 export type HubspotPortal = {
   id: string;
@@ -14,6 +15,9 @@ export type HubspotPortal = {
   revokedAt: string | null;
   lastRefreshedAt: string;
   createdAt: string;
+  // Scopes the app asks for today that this connection didn't get when it was
+  // authorized. Non-empty = the consultant should click "Reconectar".
+  missingScopes: string[];
 };
 
 export type ActiveHubspotPortal = HubspotPortal & {
@@ -49,6 +53,7 @@ function mapPortal(row: {
   revoked_at: string | null;
   last_refreshed_at: string;
   created_at: string;
+  scopes: string;
 }): HubspotPortal {
   return {
     id: row.id,
@@ -64,6 +69,7 @@ function mapPortal(row: {
     revokedAt: row.revoked_at,
     lastRefreshedAt: row.last_refreshed_at,
     createdAt: row.created_at,
+    missingScopes: getMissingHubspotScopes(row.scopes),
   };
 }
 
@@ -72,7 +78,7 @@ export async function listHubspotPortals(workspaceId: string): Promise<HubspotPo
   const { data, error } = await supabase
     .from("hubspot_connections")
     .select(
-      "id, workspace_id, hub_id, hub_domain, display_name, account_type, portal_type, data_hosting_location, ui_domain, is_default, revoked_at, last_refreshed_at, created_at",
+      "id, workspace_id, hub_id, hub_domain, display_name, account_type, portal_type, data_hosting_location, ui_domain, is_default, revoked_at, last_refreshed_at, created_at, scopes",
     )
     .eq("workspace_id", workspaceId)
     .order("is_default", { ascending: false })
@@ -139,7 +145,7 @@ export async function getHubspotPortalForInitiative(input: {
     const { data, error } = await supabase
       .from("hubspot_connections")
       .select(
-        "id, workspace_id, hub_id, hub_domain, display_name, account_type, portal_type, data_hosting_location, ui_domain, is_default, revoked_at, last_refreshed_at, created_at",
+        "id, workspace_id, hub_id, hub_domain, display_name, account_type, portal_type, data_hosting_location, ui_domain, is_default, revoked_at, last_refreshed_at, created_at, scopes",
       )
       .eq("workspace_id", input.workspaceId)
       .eq("id", input.hubspotConnectionId)
@@ -161,7 +167,7 @@ export async function getActiveHubspotPortal(input: {
   const { data, error } = await supabase
     .from("hubspot_connections")
     .select(
-      "id, workspace_id, hub_id, hub_domain, display_name, account_type, portal_type, data_hosting_location, ui_domain, is_default, revoked_at, last_refreshed_at, created_at",
+      "id, workspace_id, hub_id, hub_domain, display_name, account_type, portal_type, data_hosting_location, ui_domain, is_default, revoked_at, last_refreshed_at, created_at, scopes",
     )
     .eq("workspace_id", input.workspaceId)
     .eq("id", input.hubspotConnectionId)

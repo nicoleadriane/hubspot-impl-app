@@ -10,11 +10,28 @@ import {
   normalizeHubspotPortalType,
 } from "@/lib/hubspot/account-details";
 import { getHubInfo } from "@/lib/hubspot/get-hub-info";
+import { getMissingHubspotScopes } from "@/lib/hubspot/scopes";
+import { recordAuditLog } from "@/lib/claude/audit-log";
 import { upsertHubspotConnection } from "@/lib/workspace/upsert-hubspot-connection";
 
 function redirectError(req: NextRequest, code: string) {
   const url = new URL("/clients", req.url);
   url.searchParams.set("error", code);
+  const response = NextResponse.redirect(url);
+  response.headers.append("Set-Cookie", clearCookieHeader());
+  return response;
+}
+
+// Reconnect flow ("Reconectar" on a Portal row) returns to the Workspace page
+// so the consultant sees the result where they clicked.
+function redirectToWorkspace(
+  req: NextRequest,
+  workspaceId: string,
+  param: "hubspot_error" | "hubspot_reconnected",
+  value: string,
+) {
+  const url = new URL(`/workspace/${workspaceId}`, req.url);
+  url.searchParams.set(param, value);
   const response = NextResponse.redirect(url);
   response.headers.append("Set-Cookie", clearCookieHeader());
   return response;
@@ -34,13 +51,18 @@ export async function GET(req: NextRequest) {
 
   const verified = verifyState(cookieValue, state);
   if (!verified) return redirectError(req, "state_mismatch");
+  const isReconnect = verified.expectedHubId !== null;
+  const fail = (code: string) =>
+    isReconnect
+      ? redirectToWorkspace(req, verified.workspaceId, "hubspot_error", code)
+      : redirectError(req, code);
 
   let tokens;
   try {
     tokens = await exchangeCode(code, verified.redirectUri);
   } catch (err) {
     console.error("HubSpot token exchange failed:", err);
-    return redirectError(req, "invalid_grant");
+    return fail("invalid_grant");
   }
 
   let hubInfo;
@@ -56,7 +78,27 @@ export async function GET(req: NextRequest) {
     hubInfo = await getHubInfo(tokens.access_token);
   } catch (err) {
     console.error("HubSpot hub info lookup failed:", err);
-    return redirectError(req, "invalid_grant");
+    return fail("invalid_grant");
+  }
+
+  const hubId = String(hubInfo.hub_id);
+  const missingScopes = getMissingHubspotScopes(hubInfo.scopes.join(" "));
+  const auditBase = {
+    workspaceId: verified.workspaceId,
+    userId: verified.userId,
+    toolName: isReconnect ? "hubspot_reconnect" : "hubspot_connect",
+  };
+
+  // Reconnect must land on the same Portal the consultant clicked. HubSpot's
+  // account chooser can't be pinned to one Portal, so we check after the fact
+  // and discard the tokens of a wrong pick (nothing is saved).
+  if (isReconnect && hubId !== verified.expectedHubId) {
+    await audit(auditBase, {
+      input: { expected_hub_id: verified.expectedHubId, hub_id: hubId },
+      result: { outcome: "wrong_portal" },
+      isError: true,
+    });
+    return redirectToWorkspace(req, verified.workspaceId, "hubspot_error", "wrong_portal");
   }
 
   try {
@@ -73,7 +115,7 @@ export async function GET(req: NextRequest) {
 
   try {
     await upsertHubspotConnection(verified.workspaceId, {
-      hubId: String(hubInfo.hub_id),
+      hubId,
       hubDomain: hubInfo.hub_domain,
       accountType: accountDetails?.accountType ?? null,
       portalType: accountDetails?.portalType ?? "unknown",
@@ -86,7 +128,23 @@ export async function GET(req: NextRequest) {
     });
   } catch (err) {
     console.error("Persist HubSpot connection failed:", err);
-    return redirectError(req, "persist_failed");
+    return fail("persist_failed");
+  }
+
+  // Audit: who (re)connected which Portal and which scopes came back.
+  // Never log tokens.
+  await audit(auditBase, {
+    input: { expected_hub_id: verified.expectedHubId, hub_id: hubId },
+    result: {
+      outcome: "connected",
+      scopes_granted: hubInfo.scopes,
+      missing_scopes: missingScopes,
+    },
+    isError: false,
+  });
+
+  if (isReconnect) {
+    return redirectToWorkspace(req, verified.workspaceId, "hubspot_reconnected", hubId);
   }
 
   const successUrl = new URL("/clients", req.url);
@@ -94,4 +152,22 @@ export async function GET(req: NextRequest) {
   const response = NextResponse.redirect(successUrl);
   response.headers.append("Set-Cookie", clearCookieHeader());
   return response;
+}
+
+async function audit(
+  base: { workspaceId: string; userId: string | null; toolName: string },
+  entry: { input: unknown; result: unknown; isError: boolean },
+) {
+  // audit_log.user_id is NOT NULL; flows started before this change carry no
+  // userId in the state cookie, so they are just not audited.
+  if (!base.userId) return;
+  await recordAuditLog({
+    workspaceId: base.workspaceId,
+    userId: base.userId,
+    claudeMessageId: null,
+    toolName: base.toolName,
+    input: entry.input,
+    result: entry.result,
+    isError: entry.isError,
+  });
 }

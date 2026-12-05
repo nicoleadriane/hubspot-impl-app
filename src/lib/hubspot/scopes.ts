@@ -45,3 +45,26 @@ export const HUBSPOT_OPTIONAL_SCOPES = [
   "workflows.all.read",
   "workflows.all.trigger",
 ] as const;
+
+// Scope that older connections received before the Dec/2026 migration
+// replaced it with the optional `workflows.all.*` scopes.
+const LEGACY_WORKFLOW_SCOPE = "automation";
+
+// Returns which scopes a saved connection is missing compared to what the app
+// asks for today. `scopes` is the space-separated string stored in
+// hubspot_connections.scopes (from token introspection at connect time).
+//
+// - Required scopes: any one missing means the Portal must reconnect.
+// - Optional scopes: we can't know if a Portal's plan supports workflows, so
+//   they are only flagged when the connection still carries the legacy
+//   `automation` scope (proof the Portal had workflow access before) but has
+//   none of the new `workflows.all.*` scopes.
+export function getMissingHubspotScopes(scopes: string | null | undefined): string[] {
+  const granted = new Set((scopes ?? "").split(/\s+/).filter(Boolean));
+  const missing: string[] = HUBSPOT_REQUIRED_SCOPES.filter((s) => !granted.has(s));
+  const hasAnyOptional = HUBSPOT_OPTIONAL_SCOPES.some((s) => granted.has(s));
+  if (granted.has(LEGACY_WORKFLOW_SCOPE) && !hasAnyOptional) {
+    missing.push(...HUBSPOT_OPTIONAL_SCOPES);
+  }
+  return missing;
+}
