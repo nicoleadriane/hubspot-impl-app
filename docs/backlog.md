@@ -57,11 +57,11 @@ Manter ordenado por área. Quando entrar em execução: mover pro plano de sessi
 
 ### Distributed refresh lock
 
-**O que:** Token refresh hoje usa `Map<workspaceId, Promise>` per-process em [api.ts](../src/lib/hubspot/api.ts). Quando Railway escalar pra 2+ instâncias, duas processes podem fazer refresh do mesmo token simultaneamente e perder o rotated `refresh_token`.
+**O que:** Token refresh hoje usa `Map<workspaceId, Promise>` per-process em [api.ts](../src/lib/hubspot/api.ts). No Vercel ([ADR 0008](adr/0008-hosting-on-vercel.md)) várias instâncias rodam em paralelo automaticamente, então duas instâncias podem fazer refresh do mesmo token simultaneamente e perder o rotated `refresh_token`.
 
-**Por que diferido:** Hoje é instância única. Documentado em CONTEXT.md "Deferred to prod hardening".
+**Por que diferido:** Foi diferido quando o plano era instância única no Railway. No Vercel essa premissa não vale mais. Documentado em CONTEXT.md "Deferred to prod hardening".
 
-**Trigger:** Antes do primeiro scale-out (segunda instância Railway).
+**Trigger:** Já disparado (Vercel escala sozinho). Priorizar.
 
 **Esforço:** ~1-2 dias (Postgres advisory lock keyed por `workspace_id`, ou Redis se você acabar usando outra coisa).
 
@@ -236,7 +236,7 @@ Atualização 2026-06-05: health check de produção publicado e validado no Ver
 
 **Estrutura mantida no código** ([providers/](../src/lib/claude/providers/), providers sem adapter com dropdown disabled e "(em breve)"). Ativar um provider no futuro é:
 
-1. Criar `src/lib/claude/providers/X.ts` implementando a interface `ProviderAdapter` (ADR 0004)
+1. Criar `src/lib/claude/providers/X.ts` implementando a interface `ProviderAdapter` ([ADR 0007](adr/0007-provider-adapter-contract.md))
 2. Adicionar/confirmar case no `getProvider()` switch + `PROVIDER_MODELS[X]`
 3. Para Bedrock: rodar health check/smoke controlado em produção com as envs já configuradas no Vercel
 4. Configurar smoke test de streaming + tool use antes de uso real no chat

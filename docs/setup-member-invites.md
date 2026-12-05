@@ -1,7 +1,7 @@
 # Member invite setup
 
 How to wire the Clerk side of the member-management feature. Both env vars
-below need to be present in `.env.local` (dev) AND Railway (prod) for invites
+below need to be present in `.env.local` (dev) AND Vercel project settings (prod) for invites
 to work end-to-end. Without them, the Owner-only invite form will fail with
 a clear error message — local-user adds (when invitee already has an account)
 will still work, only the email-invite path needs Clerk.
@@ -32,7 +32,7 @@ ngrok http 3000
 ### Register the webhook in Clerk
 
 1. Clerk dashboard → **Webhooks** → **Add Endpoint**.
-2. Endpoint URL: `<your-app-url>/api/clerk-webhooks` (use the ngrok URL for dev, the Railway URL for prod).
+2. Endpoint URL: `<your-app-url>/api/clerk-webhooks` (use the ngrok URL for dev, the Vercel URL for prod).
 3. Subscribe to event: **`user.created`** only. Other events are ignored by the handler but subscribing to them just wastes traffic.
 4. After saving, click into the endpoint → copy the **Signing Secret** (starts with `whsec_`).
 5. Paste the signing secret into `CLERK_WEBHOOK_SIGNING_SECRET` env var.
@@ -42,7 +42,7 @@ ngrok http 3000
 When an invitation email is sent, Clerk's email contains a sign-up link. After the user signs up, they need to land somewhere meaningful — the `redirectUrl` we pass to `clerk.invitations.createInvitation()` becomes that landing page. We use `${NEXT_PUBLIC_APP_URL}/workspace/${workspaceId}` so the new user lands on the Workspace they were invited to.
 
 - Dev: `NEXT_PUBLIC_APP_URL=http://localhost:3000`
-- Prod (Railway): your deployed Railway URL, no trailing slash.
+- Prod (Vercel): `https://hubspot-impl-app.vercel.app`, no trailing slash.
 
 ## 4. Smoke test
 
@@ -66,6 +66,6 @@ The Owner can click **revogar** next to any pending invitation. This calls `cler
 |---|---|---|
 | Form submit shows "Erro no Clerk: …" | `CLERK_SECRET_KEY` missing or invalid | Re-grab from Clerk dashboard, paste into env, restart dev server |
 | Webhook signature verification fails (401 logged server-side) | `CLERK_WEBHOOK_SIGNING_SECRET` wrong, OR webhook endpoint registered for a different env | Confirm the signing secret matches the endpoint Clerk is sending to; ngrok URLs change every restart unless paid plan |
-| Invite accepted but invitee not added to workspace_members | Webhook not being received (e.g. ngrok died, or Railway URL not configured in Clerk) | Replay the webhook from Clerk dashboard → Webhooks → [endpoint] → Messages → click failed delivery → Replay |
+| Invite accepted but invitee not added to workspace_members | Webhook not being received (e.g. ngrok died, or Vercel URL not configured in Clerk) | Replay the webhook from Clerk dashboard → Webhooks → [endpoint] → Messages → click failed delivery → Replay |
 | "Sign-up is restricted" page in Clerk | Sign-up mode locked without invitations allowed | Clerk → User & Auth → Restrictions → allow invitations |
 

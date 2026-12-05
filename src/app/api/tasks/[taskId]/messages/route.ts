@@ -39,7 +39,7 @@ import {
 
 export const dynamic = "force-dynamic";
 // Node runtime: Anthropic SDK and Supabase admin client both rely on Node
-// APIs. Railway is Node end-to-end anyway, so no edge tradeoff.
+// APIs. Runs as a Node serverless function on Vercel (ADR 0008).
 export const runtime = "nodejs";
 
 type RouteContext = { params: Promise<{ taskId: string }> };

@@ -5,7 +5,7 @@
 
 ## Context
 
-The multi-provider plan (PR 13–17) introduced the provider adapter seam so the app can run the chat loop on Anthropic or Ollama interchangeably. ADR 0004 now names the technical contract as `ProviderAdapter` (`ChatProvider` remains a backwards-compatible alias). D-PV4 of that plan locked the **Model Preference** at the **Workspace** level: one provider + one model per Workspace, switching would invalidate cache but every Task inside followed the Workspace's choice.
+The multi-provider plan (PR 13–17) introduced the provider adapter seam so the app can run the chat loop on Anthropic or Ollama interchangeably. ADR 0007 (originally numbered 0004; renumbered because 0004 was already taken by the auth-seam ADR) now names the technical contract as `ProviderAdapter` (`ChatProvider` remains a backwards-compatible alias). D-PV4 of that plan locked the **Model Preference** at the **Workspace** level: one provider + one model per Workspace, switching would invalidate cache but every Task inside followed the Workspace's choice.
 
 When implementing PR 16, the user pushed back: per-Workspace is too coarse for the actual working pattern. Real Client work mixes complexity levels — some Tasks are simple HubSpot lookups that suit Sonnet 4.6 (or even Haiku); a single audit/migration Task inside the same Client demands Opus 4.7 reasoning; an experimental Initiative might run on self-hosted Ollama while a compliance-sensitive one stays on Anthropic. Forcing one Workspace = one (provider, model) tuple meant either upgrading the whole Workspace to Opus (3× cost on every Task) or fragmenting Clients into multiple Workspaces just to vary the model.
 

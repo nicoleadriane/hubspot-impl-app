@@ -17,7 +17,8 @@ import * as createWorkspaceFile from "./create-workspace-file";
 import type { Tool, ToolContext } from "./types";
 
 // =============================================================================
-// Tool catalog (PR 7: 5 read + 3 write tools).
+// Tool catalog: 9 read + 7 write-capable local tools (see CONTEXT.md and
+// policy.ts). The hosted web_search tool is injected by AnthropicProvider.
 //
 // buildToolCatalog binds the ToolContext as a closure into each tool's
 // execute(), so callers (chat loop) just pass tool_use input. Claude never
