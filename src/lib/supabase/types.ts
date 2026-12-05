@@ -170,6 +170,8 @@ export type Database = {
       hubspot_connections: {
         Row: {
           access_token: string
+          authorized_by_email: string | null
+          authorized_by_hubspot_user_id: string | null
           account_type: string | null
           created_at: string
           data_hosting_location: string | null
@@ -189,6 +191,8 @@ export type Database = {
         }
         Insert: {
           access_token: string
+          authorized_by_email?: string | null
+          authorized_by_hubspot_user_id?: string | null
           account_type?: string | null
           created_at?: string
           data_hosting_location?: string | null
@@ -208,6 +212,8 @@ export type Database = {
         }
         Update: {
           access_token?: string
+          authorized_by_email?: string | null
+          authorized_by_hubspot_user_id?: string | null
           account_type?: string | null
           created_at?: string
           data_hosting_location?: string | null
