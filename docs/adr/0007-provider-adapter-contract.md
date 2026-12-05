@@ -1,4 +1,4 @@
-# ADR 0004 — Provider adapter contract
+# ADR 0007 — Provider adapter contract
 
 **Status:** Accepted — 2026-06-03
 

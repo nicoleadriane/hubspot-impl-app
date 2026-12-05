@@ -186,7 +186,7 @@ The UI draws from **Windows 95 aesthetics** — utilitarian, structured, and fam
 | Auth | Clerk |
 | AI | Anthropic API (Claude) |
 | CRM | HubSpot API |
-| Hosting | Railway |
+| Hosting | Vercel ([ADR 0008](docs/adr/0008-hosting-on-vercel.md)) |
 | Version Control | GitHub |
 
 ---

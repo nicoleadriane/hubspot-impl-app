@@ -29,9 +29,9 @@ export type ApiError =
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError };
 
 // Per-process refresh lock: concurrent callers needing the same portal's
-// token wait on one in-flight refresh instead of racing. Per-process is
-// sufficient pre-prod (single Railway instance). Multi-instance deployments
-// would need a distributed lock — flagged in CONTEXT.md.
+// token wait on one in-flight refresh instead of racing. Per-process only:
+// on Vercel (ADR 0008) parallel function instances are normal, so a
+// distributed lock is still needed — flagged in CONTEXT.md and docs/backlog.md.
 const refreshLocks = new Map<string, Promise<void>>();
 
 type EnsuredToken =
