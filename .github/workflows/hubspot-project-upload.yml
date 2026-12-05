@@ -1,0 +1,41 @@
+# Envia o app HubSpot (pasta hubspot/implementation-app) para a conta 24158721.
+# Equivale a rodar `hs project upload --account=24158721` no seu computador.
+#
+# Quando roda:
+#   - automaticamente, em todo push no main que mexe em hubspot/implementation-app/**
+#   - manualmente: aba Actions > "Upload do app HubSpot" > Run workflow
+#
+# Precisa de 1 secret no GitHub: HUBSPOT_PERSONAL_ACCESS_KEY
+# (Settings > Secrets and variables > Actions). A chave nunca fica no código.
+name: Upload do app HubSpot
+
+on:
+  push:
+    branches:
+      - "main"
+    paths:
+      - "hubspot/implementation-app/**"
+  workflow_dispatch:
+
+# Evita dois uploads ao mesmo tempo para a mesma conta.
+concurrency:
+  group: hubspot-project-upload
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Upload do projeto para a HubSpot (conta 24158721)
+        uses: HubSpot/hubspot-project-actions/project-upload@v1.1.0
+        with:
+          project_dir: ./hubspot/implementation-app
+          account_id: 24158721
+          personal_access_key: ${{ secrets.HUBSPOT_PERSONAL_ACCESS_KEY }}
+          cli_version: "8.20.0"
