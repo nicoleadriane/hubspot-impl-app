@@ -2,10 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink, Plus, RefreshCw } from "lucide-react";
 import { Panel } from "@/components/ui/panel";
+import { Table, THead, Th, Tr, Td } from "@/components/ui/table";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
-import { Table, THead, Th as UTh, Tr, Td as UTd } from "@/components/ui/table";
 import { formatCost } from "@/lib/format/cost";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadWorkspaceBundle } from "@/lib/workspace/load-workspace-bundle";
@@ -43,10 +43,10 @@ const HUBSPOT_ERROR_MESSAGES: Record<string, string> = {
 };
 
 const CATEGORY_LABEL: Record<string, string> = {
-  context: "context",
-  discovery: "discovery",
-  output: "output",
-  "test-data": "test-data",
+  context: "Contexto",
+  discovery: "Discovery",
+  output: "Entregáveis",
+  "test-data": "Dados de teste",
 };
 
 export default async function WorkspacePage({
@@ -238,17 +238,17 @@ export default async function WorkspacePage({
           <Table className="min-w-[760px]">
             <THead>
               <tr>
-                <UTh>Portal</UTh>
-                <UTh className="w-28">Tipo</UTh>
-                <UTh className="w-52">Status</UTh>
-                <UTh className="w-56">Conexão</UTh>
-                <UTh className="w-64 text-right">Ações</UTh>
+                <Th>Portal</Th>
+                <Th className="w-28">Tipo</Th>
+                <Th className="w-52">Status</Th>
+                <Th className="w-56">Conexão</Th>
+                <Th className="w-64 text-right">Ações</Th>
               </tr>
             </THead>
             <tbody>
               {hubspotPortals.map((portal) => (
                 <Tr key={portal.id}>
-                  <UTd>
+                  <Td>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{portalLabel(portal)}</span>
                       {portal.isDefault && <Badge tone="accent">Padrão</Badge>}
@@ -256,13 +256,13 @@ export default async function WorkspacePage({
                     <div className="mt-0.5 font-mono text-xs text-text-muted">
                       Hub ID {portal.hubId}
                     </div>
-                  </UTd>
-                  <UTd>
+                  </Td>
+                  <Td>
                     <Badge>
                       {HUBSPOT_PORTAL_TYPE_LABELS[portal.portalType] ?? portal.portalType}
                     </Badge>
-                  </UTd>
-                  <UTd>
+                  </Td>
+                  <Td>
                     {portal.revokedAt ? (
                       <Badge tone="danger" dot>
                         Revogado
@@ -276,8 +276,8 @@ export default async function WorkspacePage({
                         Conectado
                       </Badge>
                     )}
-                  </UTd>
-                  <UTd className="text-[13px] text-text-muted">
+                  </Td>
+                  <Td className="text-[13px] text-text-muted">
                     <div>
                       Atualizado em {new Date(portal.lastRefreshedAt).toLocaleString("pt-BR")}
                     </div>
@@ -286,8 +286,8 @@ export default async function WorkspacePage({
                         ? `conectado por ${portal.authorizedByEmail}`
                         : "conectado por: aparece após reconectar"}
                     </div>
-                  </UTd>
-                  <UTd className="text-right">
+                  </Td>
+                  <Td className="text-right">
                     <div className="inline-flex flex-wrap items-center justify-end gap-3">
                       {!portal.revokedAt && (
                         <a
@@ -317,7 +317,7 @@ export default async function WorkspacePage({
                         </a>
                       )}
                     </div>
-                  </UTd>
+                  </Td>
                 </Tr>
               ))}
             </tbody>
@@ -325,28 +325,31 @@ export default async function WorkspacePage({
         )}
       </Panel>
 
-      <Panel title="Iniciativas">
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-text-disabled text-[11px]">
-            {initiativeCount === 0
-              ? "Cada iniciativa agrupa um trabalho do cliente — pode ser uma reunião, uma implementação grande, ou uma tarefa única."
-              : `${initiativeCount} iniciativa${initiativeCount === 1 ? "" : "s"} neste cliente.`}
-          </p>
-          {hasActivePortal ? (
+      <Panel
+        title="Iniciativas"
+        description={
+          initiativeCount === 0
+            ? "Cada iniciativa agrupa um trabalho do cliente: uma reunião, uma implementação grande ou uma tarefa única."
+            : `${initiativeCount} iniciativa${initiativeCount === 1 ? "" : "s"} neste cliente.`
+        }
+        actions={
+          hasActivePortal ? (
             <Link
               href={`/workspace/${workspace.id}/initiatives/new`}
-              className="text-[11px] text-accent underline"
+              className={buttonClasses({ variant: "primary" })}
             >
-              + Nova iniciativa
+              <Plus size={16} aria-hidden />
+              Nova iniciativa
             </Link>
           ) : (
-            <span className="text-[11px] text-text-disabled">
-              conecte um portal para criar iniciativa
+            <span className="text-[13px] text-text-muted">
+              Conecte um portal para criar iniciativas
             </span>
-          )}
-        </div>
+          )
+        }
+      >
         {initiativeCount === 0 ? (
-          <div className="text-[12px] text-text-disabled border border-border-dark bg-surface-raised p-3">
+          <div className="rounded-lg border border-dashed border-border-strong bg-surface-raised/50 p-5 text-sm text-text-muted">
             <p className="mb-2">Nenhuma iniciativa ainda.</p>
             {hasActivePortal ? (
               <p>
@@ -362,8 +365,8 @@ export default async function WorkspacePage({
             )}
           </div>
         ) : (
-          <table className="w-full border border-border-darker">
-            <thead className="bg-surface">
+          <Table>
+            <THead>
               <tr>
                 <Th className="w-32">Status</Th>
                 <Th>Nome</Th>
@@ -372,22 +375,22 @@ export default async function WorkspacePage({
                 <Th className="w-24">Custo</Th>
                 <Th className="w-32">Atualizada em</Th>
               </tr>
-            </thead>
+            </THead>
             <tbody>
               {initiatives.map((i) => (
-                <tr key={i.id} className="border-t border-border-dark">
+                <tr key={i.id} className="border-b border-border last:border-b-0 hover:bg-surface-raised/40">
                   <Td>
                     <InitiativeStatusBadge status={i.status} />
                   </Td>
                   <Td>
                     <Link
                       href={`/workspace/${workspace.id}/initiatives/${i.id}`}
-                      className="text-accent underline"
+                      className="text-accent font-medium hover:underline"
                     >
                       {i.name}
                     </Link>
                   </Td>
-                  <Td className="font-mono text-[11px] text-text-disabled">
+                  <Td className="font-mono text-[13px] text-text-muted">
                     {i.hubspot_connection_id
                       ? (portalById.get(i.hubspot_connection_id)?.displayName ??
                         portalById.get(i.hubspot_connection_id)?.hubDomain ??
@@ -395,35 +398,34 @@ export default async function WorkspacePage({
                         "portal removido")
                       : "sem portal"}
                   </Td>
-                  <Td className="text-text-disabled text-center">
+                  <Td className="text-text-muted text-center">
                     {tasksByInitiative.get(i.id)?.length ?? 0}
                   </Td>
-                  <Td className="text-text-disabled font-mono text-[11px]">
+                  <Td className="text-text-muted font-mono text-[13px]">
                     {formatCost(costByInitiativeId.get(i.id) ?? 0)}
                   </Td>
-                  <Td className="text-text-disabled">
+                  <Td className="text-text-muted">
                     {new Date(i.updated_at).toLocaleDateString("pt-BR")}
                   </Td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
       </Panel>
 
-      <Panel title="Arquivos recentes das iniciativas">
-        <p className="text-text-disabled text-[11px] mb-3">
-          Últimos arquivos adicionados em iniciativas. Cada link abre o arquivo
-          direto no workbench da iniciativa.
-        </p>
+      <Panel
+        title="Arquivos recentes das iniciativas"
+        description="Últimos arquivos adicionados nas iniciativas. Cada link abre o arquivo direto na iniciativa."
+      >
 
         {recentInitiativeFiles.length === 0 ? (
-          <p className="text-text-disabled text-[12px]">
+          <p className="text-text-muted text-sm">
             Nenhum arquivo de iniciativa ainda.
           </p>
         ) : (
-          <table className="w-full border border-border-darker">
-            <thead className="bg-surface">
+          <Table>
+            <THead>
               <tr>
                 <Th>Arquivo</Th>
                 <Th>Iniciativa</Th>
@@ -432,14 +434,14 @@ export default async function WorkspacePage({
                 <Th className="w-36">Enviado</Th>
                 <Th className="w-24"> </Th>
               </tr>
-            </thead>
+            </THead>
             <tbody>
               {recentInitiativeFiles.map((f) => (
-                <tr key={f.id} className="border-t border-border-dark">
+                <tr key={f.id} className="border-b border-border last:border-b-0 hover:bg-surface-raised/40">
                   <Td>
                     <Link
                       href={`/workspace/${workspace.id}/initiatives/${f.initiative?.id}?file=${f.id}`}
-                      className="text-accent underline"
+                      className="text-accent font-medium hover:underline"
                     >
                       {f.name}
                     </Link>
@@ -448,19 +450,19 @@ export default async function WorkspacePage({
                     {f.initiative ? (
                       <Link
                         href={`/workspace/${workspace.id}/initiatives/${f.initiative.id}`}
-                        className="text-accent underline"
+                        className="text-accent font-medium hover:underline"
                       >
                         {f.initiative.name}
                       </Link>
                     ) : (
-                      <span className="text-text-disabled">—</span>
+                      <span className="text-text-muted">—</span>
                     )}
                   </Td>
-                  <Td className="font-mono text-[11px]">
+                  <Td className="font-mono text-[13px]">
                     {CATEGORY_LABEL[f.category] ?? f.category}
                   </Td>
                   <Td>{formatBytes(f.size_bytes)}</Td>
-                  <Td className="text-text-disabled">
+                  <Td className="text-text-muted">
                     {new Date(f.uploaded_at).toLocaleDateString("pt-BR")}
                   </Td>
                   <Td>
@@ -472,7 +474,7 @@ export default async function WorkspacePage({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
       </Panel>
 
@@ -487,21 +489,19 @@ export default async function WorkspacePage({
         />
       </Panel>
 
-      <Panel title="Arquivos de contexto">
-        <p className="text-text-disabled text-[11px] mb-3">
-          Arquivos visíveis a todas as tasks deste workspace. Aceita
-          .md, .txt, .csv, .json, .pdf, .xlsx (até 25 MB).
-        </p>
-
-        <div className="mb-3 pb-3 border-b border-b-border-dark">
+      <Panel
+        title="Arquivos de contexto"
+        description="Visíveis a todas as entregas deste workspace. Aceita .md, .txt, .csv, .json, .pdf e .xlsx (até 25 MB)."
+      >
+        <div className="mb-4 pb-4 border-b border-border">
           <UploadContextForm workspaceId={workspace.id} />
         </div>
 
         {contextFiles.length === 0 ? (
-          <p className="text-text-disabled">Nenhum arquivo ainda.</p>
+          <p className="text-text-muted">Nenhum arquivo ainda.</p>
         ) : (
-          <table className="w-full border border-border-darker">
-            <thead className="bg-surface">
+          <Table>
+            <THead>
               <tr>
                 <Th>Arquivo</Th>
                 <Th>Tipo</Th>
@@ -509,12 +509,12 @@ export default async function WorkspacePage({
                 <Th>Enviado</Th>
                 <Th> </Th>
               </tr>
-            </thead>
+            </THead>
             <tbody>
               {contextFiles.map((f) => (
-                <tr key={f.id} className="border-t border-border-dark">
+                <tr key={f.id} className="border-b border-border last:border-b-0 hover:bg-surface-raised/40">
                   <Td>{f.name}</Td>
-                  <Td className="font-mono text-[11px]">{f.mime_type}</Td>
+                  <Td className="font-mono text-[13px]">{f.mime_type}</Td>
                   <Td>{formatBytes(f.size_bytes)}</Td>
                   <Td>{new Date(f.uploaded_at).toLocaleString("pt-BR")}</Td>
                   <Td>
@@ -523,38 +523,14 @@ export default async function WorkspacePage({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
       </Panel>
     </div>
   );
 }
 
-function Th({
-  children,
-  className = "",
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <th
-      className={`text-left px-2 py-1 border-b border-border-darker font-bold ${className}`.trim()}
-    >
-      {children}
-    </th>
-  );
-}
 
-function Td({
-  children,
-  className = "",
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return <td className={`px-2 py-1 ${className}`.trim()}>{children}</td>;
-}
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

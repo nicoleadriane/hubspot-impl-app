@@ -2,6 +2,8 @@
 
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Table, THead, Th, Td } from "@/components/ui/table";
 import {
   inviteMemberAction,
   removeMemberAction,
@@ -73,7 +75,7 @@ function InviteForm({ workspaceId }: { workspaceId: string }) {
     <form action={formAction} className="flex flex-wrap items-end gap-2">
       <input type="hidden" name="workspaceId" value={workspaceId} />
       <label className="block flex-1 min-w-[200px]">
-        <span className="text-[11px] mb-1 block">Convidar por email</span>
+        <span className="text-[13px] mb-1 block">Convidar por email</span>
         <input
           type="email"
           name="email"
@@ -88,14 +90,14 @@ function InviteForm({ workspaceId }: { workspaceId: string }) {
         {pending ? "Enviando…" : "Convidar"}
       </Button>
       {state.ok && state.outcome && (
-        <span className="basis-full text-[11px] text-text-secondary">
+        <span className="basis-full text-[13px] text-text-secondary">
           {state.outcome.kind === "direct_add"
             ? `${state.outcome.email} adicionado(a) ao workspace.`
             : `Convite enviado para ${state.outcome.email}.`}
         </span>
       )}
       {!state.ok && state.error && (
-        <span className="basis-full text-[11px] text-warning">{state.error}</span>
+        <span className="basis-full text-[13px] text-warning">{state.error}</span>
       )}
     </form>
   );
@@ -111,8 +113,8 @@ function MembersTable({
   isOwner: boolean;
 }) {
   return (
-    <table className="w-full border border-border-darker text-[12px]">
-      <thead className="bg-surface text-[11px]">
+    <Table>
+      <THead>
         <tr>
           <Th>Pessoa</Th>
           <Th>Email</Th>
@@ -120,20 +122,20 @@ function MembersTable({
           <Th className="w-32">Desde</Th>
           {isOwner && <Th className="w-24"></Th>}
         </tr>
-      </thead>
+      </THead>
       <tbody>
         {members.map((m) => (
-          <tr key={m.user_id} className="border-t border-border-dark">
+          <tr key={m.user_id} className="border-b border-border last:border-b-0 hover:bg-surface-raised/40">
             <Td>{m.name ?? "—"}</Td>
-            <Td className="font-mono text-[11px]">{m.email}</Td>
+            <Td className="text-text-muted">{m.email}</Td>
             <Td>
               {m.is_owner ? (
-                <span className="text-accent font-bold">Owner</span>
+                <Badge tone="accent">Dono</Badge>
               ) : (
-                <span className="text-text-disabled">Member</span>
+                <Badge>Membro</Badge>
               )}
             </Td>
-            <Td className="text-text-disabled">
+            <Td className="text-text-muted">
               {new Date(m.added_at).toLocaleDateString("pt-BR")}
             </Td>
             {isOwner && (
@@ -146,7 +148,7 @@ function MembersTable({
           </tr>
         ))}
       </tbody>
-    </table>
+    </Table>
   );
 }
 
@@ -161,22 +163,22 @@ function InvitationsTable({
 }) {
   return (
     <div>
-      <p className="text-[11px] text-text-disabled mb-1">
+      <p className="text-[13px] text-text-muted mb-1">
         Convites pendentes ({invitations.length})
       </p>
-      <table className="w-full border border-border-darker text-[12px]">
-        <thead className="bg-surface text-[11px]">
+      <Table>
+        <THead>
           <tr>
             <Th>Email</Th>
             <Th className="w-32">Enviado em</Th>
             {isOwner && <Th className="w-24"></Th>}
           </tr>
-        </thead>
+        </THead>
         <tbody>
           {invitations.map((inv) => (
-            <tr key={inv.id} className="border-t border-border-dark">
-              <Td className="font-mono text-[11px]">{inv.email}</Td>
-              <Td className="text-text-disabled">
+            <tr key={inv.id} className="border-b border-border last:border-b-0 hover:bg-surface-raised/40">
+              <Td className="text-text-muted">{inv.email}</Td>
+              <Td className="text-text-muted">
                 {new Date(inv.created_at).toLocaleDateString("pt-BR")}
               </Td>
               {isOwner && (
@@ -187,7 +189,7 @@ function InvitationsTable({
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </div>
   );
 }
@@ -207,12 +209,12 @@ function RemoveButton({
       <button
         type="submit"
         disabled={pending}
-        className="text-warning underline text-[11px] disabled:opacity-50"
+        className="text-warning underline text-[13px] disabled:opacity-50"
       >
         {pending ? "Removendo…" : "remover"}
       </button>
       {!state.ok && state.error && (
-        <span className="text-warning text-[11px] ml-2">{state.error}</span>
+        <span className="text-warning text-[13px] ml-2">{state.error}</span>
       )}
     </form>
   );
@@ -236,39 +238,15 @@ function RevokeButton({
       <button
         type="submit"
         disabled={pending}
-        className="text-warning underline text-[11px] disabled:opacity-50"
+        className="text-warning underline text-[13px] disabled:opacity-50"
       >
         {pending ? "Revogando…" : "revogar"}
       </button>
       {!state.ok && state.error && (
-        <span className="text-warning text-[11px] ml-2">{state.error}</span>
+        <span className="text-warning text-[13px] ml-2">{state.error}</span>
       )}
     </form>
   );
 }
 
-function Th({
-  children,
-  className = "",
-}: {
-  children?: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <th
-      className={`text-left px-2 py-1 border-b border-border-darker font-bold ${className}`.trim()}
-    >
-      {children}
-    </th>
-  );
-}
 
-function Td({
-  children,
-  className = "",
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return <td className={`px-2 py-1 ${className}`.trim()}>{children}</td>;
-}

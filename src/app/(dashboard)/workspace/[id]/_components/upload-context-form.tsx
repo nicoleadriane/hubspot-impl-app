@@ -33,7 +33,7 @@ export function UploadContextForm({ workspaceId }: { workspaceId: string }) {
         name="category"
         defaultValue="context"
         disabled={pending}
-        className="text-[11px] border border-border-darker bg-surface px-1 py-[3px]"
+        className="h-9 text-[13px]"
         aria-label="Categoria"
       >
         {CATEGORY_OPTIONS.map((opt) => (
@@ -54,7 +54,7 @@ export function UploadContextForm({ workspaceId }: { workspaceId: string }) {
         {pending ? "Enviando..." : "Enviar selecionados"}
       </Button>
       {state.error && (
-        <span className="text-warning text-[11px] basis-full">{state.error}</span>
+        <span className="text-warning text-[13px] basis-full">{state.error}</span>
       )}
     </form>
   );

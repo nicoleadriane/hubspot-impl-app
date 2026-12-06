@@ -33,7 +33,7 @@ export default async function NewTaskPage({
   return (
     <div className="space-y-4 w-full max-w-2xl">
       <Panel title="Nova task">
-        <p className="text-text-disabled text-[11px] mb-3">
+        <p className="text-text-muted text-[13px] mb-3">
           Iniciativa: <strong>{access.initiative.name}</strong>
         </p>
         <NewTaskForm
@@ -42,10 +42,10 @@ export default async function NewTaskPage({
           initiativeDefaultModel={access.initiative.default_model}
           portals={portalOptions}
         />
-        <div className="mt-3 pt-3 border-t border-t-border-dark">
+        <div className="mt-3 pt-3 border-t border-t-border">
           <Link
             href={`/workspace/${workspaceId}/initiatives/${initiativeId}`}
-            className="text-[11px] text-accent underline"
+            className="text-[13px] text-accent font-medium hover:underline"
           >
             ← Voltar para a iniciativa
           </Link>

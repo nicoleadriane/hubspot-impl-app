@@ -75,23 +75,23 @@ export function InitiativeSidebar({
 
   return (
     <aside className="bg-surface border border-border flex flex-col min-h-[calc(100vh-136px)]">
-      <div className="px-3 py-2 border-b border-b-border-dark">
+      <div className="px-3 py-2 border-b border-b-border">
         <Link
           href={`/workspace/${workspaceId}`}
-          className="text-[11px] text-accent underline"
+          className="text-[13px] text-accent font-medium hover:underline"
         >
           ← Workspace
         </Link>
       </div>
 
-      <div className="px-3 py-2 border-b border-b-border-dark">
-        <p className="font-bold text-[12px] mb-1 break-words" title={initiativeName}>
+      <div className="px-3 py-2 border-b border-b-border">
+        <p className="font-semibold text-sm mb-1 break-words" title={initiativeName}>
           {initiativeName}
         </p>
         <InitiativeStatusBadge status={status} />
       </div>
 
-      <nav className="flex-1 overflow-auto p-2 text-[12px]">
+      <nav className="flex-1 overflow-auto p-2 text-sm">
         <div className="mb-3">
           <ExplorerHeading>INICIATIVA</ExplorerHeading>
           {items.map((it) => {
@@ -102,13 +102,13 @@ export function InitiativeSidebar({
                 href={it.href}
                 className={`flex items-center justify-between px-2 py-1 border ${
                   active
-                    ? "bg-accent text-accent-text border-border-darker font-bold"
+                    ? "bg-accent-soft text-accent-soft-text border-transparent font-semibold"
                     : "border-transparent hover:bg-surface-raised"
                 }`}
               >
                 <span>{it.label}</span>
                 {it.count !== null && (
-                  <span className="text-[10px] opacity-70 ml-2">{it.count}</span>
+                  <span className="text-xs opacity-70 ml-2">{it.count}</span>
                 )}
               </Link>
             );
@@ -117,9 +117,9 @@ export function InitiativeSidebar({
 
         <div className="mb-3">
           <ExplorerHeading>TASKS</ExplorerHeading>
-          <div className="border-l border-l-border-dark ml-2">
+          <div className="border-l border-l-border ml-2">
             {tasks.length === 0 ? (
-              <p className="px-2 py-1 text-[11px] text-text-disabled">Nenhuma task</p>
+              <p className="px-2 py-1 text-[13px] text-text-muted">Nenhuma task</p>
             ) : (
               tasks.map((task) => {
                 const href = `${base}?chat=${task.id}`;
@@ -130,12 +130,12 @@ export function InitiativeSidebar({
                     href={href}
                     className={`block px-2 py-1 truncate border ${
                       active
-                        ? "bg-accent text-accent-text border-border-darker font-bold"
+                        ? "bg-accent-soft text-accent-soft-text border-transparent font-semibold"
                         : "border-transparent hover:bg-surface-raised"
                     }`}
                     title={task.title}
                   >
-                    <span className="text-text-disabled">└ </span>
+                    <span className="text-text-muted">└ </span>
                     {task.title}
                   </Link>
                 );
@@ -156,23 +156,23 @@ export function InitiativeSidebar({
                   href={href}
                   className={`flex items-center justify-between px-2 py-1 border ${
                     active
-                      ? "bg-accent text-accent-text border-border-darker font-bold"
+                      ? "bg-accent-soft text-accent-soft-text border-transparent font-semibold"
                       : "border-transparent hover:bg-surface-raised"
                   }`}
                 >
                   <span>▾ {CATEGORY_LABEL[category]}</span>
-                  <span className="text-[10px] opacity-70 ml-2">{categoryFiles.length}</span>
+                  <span className="text-xs opacity-70 ml-2">{categoryFiles.length}</span>
                 </Link>
                 {categoryFiles.length > 0 && (
-                  <div className="border-l border-l-border-dark ml-4">
+                  <div className="border-l border-l-border ml-4">
                     {categoryFiles.map((file) => (
                       <Link
                         key={file.id}
                         href={href}
-                        className="block px-2 py-0.5 text-[11px] truncate hover:bg-surface-raised"
+                        className="block px-2 py-0.5 text-[13px] truncate hover:bg-surface-raised"
                         title={`${file.name} (${file.mime_type})`}
                       >
-                        <span className="text-text-disabled">└ </span>
+                        <span className="text-text-muted">└ </span>
                         {file.name}
                       </Link>
                     ))}
@@ -189,7 +189,7 @@ export function InitiativeSidebar({
 
 function ExplorerHeading({ children }: { children: React.ReactNode }) {
   return (
-    <div className="px-2 py-1 text-[10px] font-bold text-text-disabled">
+    <div className="px-2 py-1 text-xs font-semibold text-text-muted">
       {children}
     </div>
   );

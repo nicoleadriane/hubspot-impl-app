@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { Panel } from "@/components/ui/panel";
+import { Table, THead, Th, Td } from "@/components/ui/table";
 import { requireInitiativeMember } from "@/lib/auth/require-initiative-member";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -60,9 +61,9 @@ export default async function InitiativeFilesCategoryPage({
 
   return (
     <Panel title={TITLE[category]}>
-      <p className="text-text-disabled text-[11px] mb-3">{HINT[category]}</p>
+      <p className="text-text-muted text-[13px] mb-3">{HINT[category]}</p>
 
-      <div className="mb-3 pb-3 border-b border-b-border-dark">
+      <div className="mb-3 pb-3 border-b border-b-border">
         <UploadInitiativeFileForm
           workspaceId={workspaceId}
           initiativeId={initiativeId}
@@ -71,10 +72,10 @@ export default async function InitiativeFilesCategoryPage({
       </div>
 
       {list.length === 0 ? (
-        <p className="text-text-disabled text-[12px]">Nenhum arquivo nesta categoria.</p>
+        <p className="text-text-muted text-sm">Nenhum arquivo nesta categoria.</p>
       ) : (
-        <table className="w-full border border-border-darker">
-          <thead className="bg-surface">
+        <Table>
+          <THead>
             <tr>
               <Th>Arquivo</Th>
               <Th>Tipo</Th>
@@ -82,12 +83,12 @@ export default async function InitiativeFilesCategoryPage({
               <Th>Enviado</Th>
               <Th> </Th>
             </tr>
-          </thead>
+          </THead>
           <tbody>
             {list.map((f) => (
-              <tr key={f.id} className="border-t border-border-dark">
+              <tr key={f.id} className="border-b border-border last:border-b-0 hover:bg-surface-raised/40">
                 <Td>{f.name}</Td>
-                <Td className="font-mono text-[11px]">{f.mime_type}</Td>
+                <Td className="font-mono text-[13px]">{f.mime_type}</Td>
                 <Td>{formatBytes(f.size_bytes)}</Td>
                 <Td>{new Date(f.uploaded_at).toLocaleString("pt-BR")}</Td>
                 <Td>
@@ -100,35 +101,13 @@ export default async function InitiativeFilesCategoryPage({
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       )}
     </Panel>
   );
 }
 
-function Th({
-  children,
-  className = "",
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <th className={`text-left px-2 py-1 border-b border-border-darker font-bold ${className}`.trim()}>
-      {children}
-    </th>
-  );
-}
 
-function Td({
-  children,
-  className = "",
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return <td className={`px-2 py-1 ${className}`.trim()}>{children}</td>;
-}
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

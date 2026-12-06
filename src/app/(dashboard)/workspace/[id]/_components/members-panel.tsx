@@ -23,10 +23,12 @@ export async function MembersPanel({
   const invitations = invitationsResult.ok ? invitationsResult.data : [];
 
   return (
-    <Panel title="Membros">
-      <p className="text-text-disabled text-[11px] mb-3">
-        Quem tem acesso a este workspace. {isOwner ? "Você é o Owner — pode convidar e remover." : "Você é Member."}
-      </p>
+    <Panel
+      title="Membros"
+      description={`Quem tem acesso a este workspace. ${
+        isOwner ? "Você é o dono: pode convidar e remover pessoas." : "Você é membro."
+      }`}
+    >
 
       <MemberActions
         workspaceId={workspaceId}
