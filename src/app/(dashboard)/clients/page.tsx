@@ -1,5 +1,9 @@
 import Link from "next/link";
 import { Panel } from "@/components/ui/panel";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { buttonClasses } from "@/components/ui/button";
+import { Table, THead, Th, Tr, Td } from "@/components/ui/table";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   HUBSPOT_PORTAL_TYPE_LABELS,
@@ -90,129 +94,109 @@ export default async function ClientsPage({
     : null;
 
   return (
-    <Panel title="Clientes" className="w-full">
-      <div className="mb-3 pb-3 border-b border-b-border-dark">
-        <NewClientForm />
-      </div>
+    <div className="mx-auto w-full max-w-6xl space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Clientes</h1>
+          <p className="mt-1 text-text-muted">
+            {error
+              ? "Problema de conexão"
+              : data?.length
+                ? `${data.length} cliente${data.length === 1 ? "" : "s"}`
+                : "Cada cliente tem seu workspace, portais HubSpot e iniciativas."}
+          </p>
+        </div>
+      </header>
 
       {connected && (
-        <div className="mb-3 p-2 border border-border-dark bg-surface-raised">
-          <strong>✓</strong> Conectado ao Portal Hub {connected}.
-        </div>
+        <Alert tone="success">Conectado ao portal Hub {connected}.</Alert>
       )}
-
-      {errorBannerText && (
-        <div className="mb-3 p-2 border border-warning text-warning bg-surface-raised">
-          <strong>⚠</strong> {errorBannerText}
-        </div>
-      )}
-
-      <p className="text-text-disabled mb-2">
-        {error
-          ? "Problema de conexão"
-          : data?.length
-            ? `${data.length} cliente${data.length === 1 ? "" : "s"}`
-            : "Nenhum cliente ainda."}
-      </p>
-
+      {errorBannerText && <Alert tone="danger">{errorBannerText}</Alert>}
       {error && (
-        <div className="mb-3 p-2 border border-warning text-warning bg-surface-raised">
-          <strong>Supabase:</strong> {error}
-        </div>
+        <Alert tone="danger" title="Supabase">
+          {error}
+        </Alert>
       )}
 
-      <table className="w-full border border-border-darker">
-        <thead className="bg-surface">
-          <tr>
-            <Th>Name</Th>
-            <Th>Portais HubSpot</Th>
-            <Th>Criado em</Th>
-            <Th>Ações</Th>
-          </tr>
-        </thead>
-        <tbody>
-          {data && data.length > 0 ? (
-            data.map((c) => (
-              <tr key={c.id} className="border-t border-border-dark">
-                <Td>
-                  {c.workspace_id ? (
-                    <Link href={`/workspace/${c.workspace_id}`} className="underline">
-                      {c.name}
-                    </Link>
-                  ) : (
-                    c.name
-                  )}
-                </Td>
-                <Td>
-                  {c.portalSummary.total === 0 ? (
-                    <span className="text-text-disabled">nenhum portal conectado</span>
-                  ) : (
-                    <span>
-                      <strong>{c.portalSummary.active}</strong> ativo
-                      {c.portalSummary.active === 1 ? "" : "s"}
-                      {c.portalSummary.total !== c.portalSummary.active && (
-                        <span className="text-text-disabled">
-                          {" "}
-                          de {c.portalSummary.total}
-                        </span>
-                      )}
-                      {c.portalSummary.defaultLabel && (
-                        <span className="text-text-disabled">
-                          {" "}
-                          · padrão: {c.portalSummary.defaultLabel}
-                          {c.portalSummary.defaultPortalType && (
-                            <>
-                              {" "}
-                              (
-                              {HUBSPOT_PORTAL_TYPE_LABELS[
-                                c.portalSummary.defaultPortalType
-                              ] ?? c.portalSummary.defaultPortalType}
-                              )
-                            </>
-                          )}
-                        </span>
-                      )}
-                    </span>
-                  )}
-                </Td>
-                <Td>{new Date(c.created_at).toLocaleDateString("pt-BR")}</Td>
-                <Td>
-                  {c.workspace_id && (
-                    <Link
-                      href={`/workspace/${c.workspace_id}`}
-                      className="text-accent underline mr-3"
-                    >
-                      abrir cliente
-                    </Link>
-                  )}
-                  <DeleteClientButton clientId={c.id} clientName={c.name} />
-                </Td>
+      <Panel title="Novo cliente">
+        <NewClientForm />
+      </Panel>
+
+      <Panel title="Todos os clientes">
+        {data && data.length > 0 ? (
+          <Table className="min-w-[680px]">
+            <THead>
+              <tr>
+                <Th>Cliente</Th>
+                <Th>Portais HubSpot</Th>
+                <Th className="w-32">Criado em</Th>
+                <Th className="w-52 text-right">Ações</Th>
               </tr>
-            ))
-          ) : (
-            <tr>
-              <td
-                colSpan={4}
-                className="p-4 text-center text-text-disabled border-t border-border-dark"
-              >
-                No data
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-    </Panel>
+            </THead>
+            <tbody>
+              {data.map((c) => (
+                <Tr key={c.id}>
+                  <Td>
+                    {c.workspace_id ? (
+                      <Link
+                        href={`/workspace/${c.workspace_id}`}
+                        className="font-medium text-text-primary hover:text-accent"
+                      >
+                        {c.name}
+                      </Link>
+                    ) : (
+                      <span className="font-medium">{c.name}</span>
+                    )}
+                  </Td>
+                  <Td>
+                    {c.portalSummary.total === 0 ? (
+                      <span className="text-text-muted">Nenhum portal conectado</span>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone="success" dot>
+                          {c.portalSummary.active} ativo{c.portalSummary.active === 1 ? "" : "s"}
+                          {c.portalSummary.total !== c.portalSummary.active &&
+                            ` de ${c.portalSummary.total}`}
+                        </Badge>
+                        {c.portalSummary.defaultLabel && (
+                          <span className="text-[13px] text-text-muted">
+                            Padrão: {c.portalSummary.defaultLabel}
+                            {c.portalSummary.defaultPortalType &&
+                              ` (${
+                                HUBSPOT_PORTAL_TYPE_LABELS[c.portalSummary.defaultPortalType] ??
+                                c.portalSummary.defaultPortalType
+                              })`}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </Td>
+                  <Td className="text-text-muted">
+                    {new Date(c.created_at).toLocaleDateString("pt-BR")}
+                  </Td>
+                  <Td className="text-right">
+                    <div className="inline-flex items-center justify-end gap-2">
+                      {c.workspace_id && (
+                        <Link
+                          href={`/workspace/${c.workspace_id}`}
+                          className={buttonClasses({ size: "sm" })}
+                        >
+                          Abrir
+                        </Link>
+                      )}
+                      <DeleteClientButton clientId={c.id} clientName={c.name} />
+                    </div>
+                  </Td>
+                </Tr>
+              ))}
+            </tbody>
+          </Table>
+        ) : (
+          <p className="py-6 text-center text-text-muted">
+            Nenhum cliente ainda. Adicione o primeiro acima.
+          </p>
+        )}
+      </Panel>
+    </div>
   );
-}
-
-function Th({ children }: { children: React.ReactNode }) {
-  return (
-    <th className="text-left px-2 py-1 border-b border-border-darker font-bold">
-      {children}
-    </th>
-  );
-}
-
-function Td({ children }: { children: React.ReactNode }) {
-  return <td className="px-2 py-1">{children}</td>;
 }

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { buttonClasses } from "@/components/ui/button";
 import { deleteClientAction } from "../actions";
 
 // Two-tap delete: confirm() dialog → server action. The cascade kills the
@@ -41,12 +42,12 @@ export function DeleteClientButton({
         type="button"
         onClick={handleClick}
         disabled={pending}
-        className="text-warning underline disabled:text-text-disabled"
+        className={buttonClasses({ size: "sm", variant: "ghost", className: "text-danger" })}
         title="Remove o cliente e tudo abaixo (workspace, tasks, mensagens, conexão HubSpot)."
       >
-        {pending ? "Deletando…" : "Deletar"}
+        {pending ? "Excluindo…" : "Excluir"}
       </button>
-      {error && <span className="text-warning text-[10px]">({error})</span>}
+      {error && <span className="text-danger text-xs">({error})</span>}
     </span>
   );
 }

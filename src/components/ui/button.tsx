@@ -27,6 +27,15 @@ const sizes: Record<Size, string> = {
   md: "h-9 px-3.5 text-sm",
 };
 
+/** Same look as <Button>, for links (<a>, <Link>) that act as buttons. */
+export function buttonClasses({
+  variant = "secondary",
+  size = "md",
+  className = "",
+}: { variant?: Variant; size?: Size; className?: string } = {}) {
+  return `${base} ${variants[variant]} ${sizes[size]} ${className}`.trim();
+}
+
 /**
  * Default is `secondary` so existing call sites keep a neutral look;
  * pass `variant="primary"` for the main action of a screen.

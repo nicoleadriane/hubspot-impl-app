@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ExternalLink, Plus, RefreshCw } from "lucide-react";
 import { Panel } from "@/components/ui/panel";
+import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { buttonClasses } from "@/components/ui/button";
+import { Table, THead, Th as UTh, Tr, Td as UTd } from "@/components/ui/table";
 import { formatCost } from "@/lib/format/cost";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadWorkspaceBundle } from "@/lib/workspace/load-workspace-bundle";
@@ -149,12 +154,33 @@ export default async function WorkspacePage({
     ? (HUBSPOT_ERROR_MESSAGES[query.hubspot_error] ?? "Algo deu errado ao reconectar. Tente de novo.")
     : null;
 
+  const hasActivePortal = hubspotPortals.some((portal) => !portal.revokedAt);
+  const addPortalHref = `/api/hubspot/authorize?workspaceId=${workspace.id}`;
+
   return (
-    <div className="space-y-4 w-full">
+    <div className="mx-auto w-full max-w-6xl space-y-6">
+      <header className="space-y-1.5">
+        <h1 className="text-2xl font-semibold tracking-tight">{client?.name ?? workspace.name}</h1>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-text-muted">
+          <span>Portal padrão:</span>
+          <ConnectHubspotButton
+            workspaceId={workspace.id}
+            status={hubspotStatus}
+            connectedActionLabel="Adicionar portal"
+            connectedActionTitle="Conectar outro portal HubSpot a este workspace"
+          />
+        </div>
+        <p className="text-xs text-text-muted">
+          Workspace ID: <span className="font-mono">{workspace.id}</span>
+        </p>
+      </header>
+
       {reconnectedPortal && (
-        <div className="border border-border-darker bg-surface-raised p-2 text-[12px]">
-          <strong>✓</strong> Portal {portalLabel(reconnectedPortal)} (Hub ID{" "}
-          {reconnectedPortal.hubId}) reconectado.
+        <Alert
+          tone="success"
+          title={`Portal ${portalLabel(reconnectedPortal)} reconectado.`}
+        >
+          Hub ID <span className="font-mono">{reconnectedPortal.hubId}</span>.
           {reconnectedPortal.missingScopes.length > 0 && (
             <>
               {" "}
@@ -162,160 +188,140 @@ export default async function WorkspacePage({
               autorizou precisa ser Super Admin do portal.
             </>
           )}
-        </div>
+        </Alert>
       )}
-      {hubspotErrorText && (
-        <div className="border border-warning bg-surface-raised p-2 text-[12px]">
-          <strong className="text-warning">⚠</strong> {hubspotErrorText}
-        </div>
-      )}
+      {hubspotErrorText && <Alert tone="danger">{hubspotErrorText}</Alert>}
       {/* Only the Workspace Owner can run the HubSpot OAuth flow (see
           /api/hubspot/authorize), so only they see the reconnect warning.
           Members would see an alert they can't act on. */}
       {isOwner && portalsNeedingReconnect.length > 0 && (
-        <div className="border border-warning bg-surface-raised p-2 text-[12px] space-y-1">
+        <Alert tone="warning" title="Permissões novas disponíveis">
           <p>
-            <strong className="text-warning">⚠ Permissões novas disponíveis.</strong>{" "}
             {portalsNeedingReconnect.length === 1
               ? "1 portal precisa ser reconectado"
               : `${portalsNeedingReconnect.length} portais precisam ser reconectados`}{" "}
             para o Claude usar os recursos novos (listas, tickets, workflows). Leva menos de 1
             minuto e não apaga nada. Na HubSpot, entre com um usuário Super Admin do portal.
           </p>
-          <ul className="list-disc ml-5">
-              {portalsNeedingReconnect.map((portal) => (
-                <li key={portal.id}>
-                  <a href={reconnectHref(portal.hubId)} className="text-accent underline font-semibold">
-                    Reconectar {portalLabel(portal)}
-                  </a>{" "}
-                  <span className="text-text-disabled">
-                    · na tela da HubSpot, escolha o portal com Hub ID{" "}
-                    <span className="font-mono">{portal.hubId}</span>
-                  </span>
-                </li>
-              ))}
+          <ul className="mt-2 space-y-1.5">
+            {portalsNeedingReconnect.map((portal) => (
+              <li key={portal.id} className="flex flex-wrap items-center gap-2">
+                <a href={reconnectHref(portal.hubId)} className={buttonClasses({ size: "sm" })}>
+                  Reconectar {portalLabel(portal)}
+                </a>
+                <span className="text-[13px] text-text-muted">
+                  Na tela da HubSpot, escolha o portal com Hub ID{" "}
+                  <span className="font-mono">{portal.hubId}</span>
+                </span>
+              </li>
+            ))}
           </ul>
-        </div>
+        </Alert>
       )}
-      <Panel title={client?.name ?? workspace.name}>
-        <div className="text-[11px] text-text-disabled mb-2">
-          Workspace ID: <span className="font-mono">{workspace.id}</span>
-        </div>
-        <div className="flex items-center gap-2 text-[12px]">
-          <span className="font-bold">Portal padrão:</span>
-          <ConnectHubspotButton
-            workspaceId={workspace.id}
-            status={hubspotStatus}
-            connectedActionLabel="[adicionar portal]"
-            connectedActionTitle="Conectar outro portal HubSpot a este workspace"
-          />
-        </div>
-      </Panel>
 
-      <Panel title="Portais HubSpot">
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <p className="text-text-disabled text-[11px]">
-            Cada portal conectado é um ambiente HubSpot deste cliente:
-            produção, sandbox, teste ou legado. As próximas iniciativas usam o
-            portal padrão.
-          </p>
-          <ConnectHubspotButton
-            workspaceId={workspace.id}
-            status={hubspotStatus}
-            connectedActionLabel="[adicionar portal]"
-            connectedActionTitle="Conectar outro portal HubSpot a este workspace"
-          />
-        </div>
-
+      <Panel
+        title="Portais HubSpot"
+        description="Cada portal é um ambiente HubSpot deste cliente (produção, sandbox, teste ou legado). Novas iniciativas usam o portal padrão."
+        actions={
+          <a href={addPortalHref} className={buttonClasses({ variant: "primary" })}>
+            <Plus size={16} aria-hidden />
+            {hubspotPortals.length === 0 ? "Conectar portal HubSpot" : "Adicionar portal"}
+          </a>
+        }
+      >
         {hubspotPortals.length === 0 ? (
-          <p className="text-text-disabled text-[12px]">
-            Nenhum portal HubSpot conectado ainda.
+          <p className="text-text-muted">
+            Nenhum portal HubSpot conectado ainda. Conecte o portal de produção ou sandbox para
+            começar.
           </p>
         ) : (
-          <table className="w-full border border-border-darker">
-            <thead className="bg-surface">
+          <Table className="min-w-[760px]">
+            <THead>
               <tr>
-                <Th>Portal</Th>
-                <Th className="w-32">Tipo</Th>
-                <Th className="w-28">Hub ID</Th>
-                <Th className="w-40">Status</Th>
-                <Th className="w-36">Atualizado</Th>
-                <Th className="w-44"> </Th>
+                <UTh>Portal</UTh>
+                <UTh className="w-28">Tipo</UTh>
+                <UTh className="w-52">Status</UTh>
+                <UTh className="w-56">Conexão</UTh>
+                <UTh className="w-64 text-right">Ações</UTh>
               </tr>
-            </thead>
+            </THead>
             <tbody>
               {hubspotPortals.map((portal) => (
-                <tr key={portal.id} className="border-t border-border-dark">
-                  <Td>
-                    <span className="font-semibold text-[12px]">
-                      {portal.displayName ?? portal.hubDomain ?? `Hub ID ${portal.hubId}`}
-                    </span>
-                    {portal.isDefault && (
-                      <span className="ml-2 px-1 border border-border-darker bg-surface-raised text-[10px]">
-                        padrão
-                      </span>
-                    )}
-                  </Td>
-                  <Td>
-                    <span className="px-1 border border-border-darker bg-surface-raised text-[10px]">
-                      {HUBSPOT_PORTAL_TYPE_LABELS[portal.portalType] ??
-                        portal.portalType}
-                    </span>
-                  </Td>
-                  <Td className="font-mono text-[11px]">{portal.hubId}</Td>
-                  <Td>
+                <Tr key={portal.id}>
+                  <UTd>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">{portalLabel(portal)}</span>
+                      {portal.isDefault && <Badge tone="accent">Padrão</Badge>}
+                    </div>
+                    <div className="mt-0.5 font-mono text-xs text-text-muted">
+                      Hub ID {portal.hubId}
+                    </div>
+                  </UTd>
+                  <UTd>
+                    <Badge>
+                      {HUBSPOT_PORTAL_TYPE_LABELS[portal.portalType] ?? portal.portalType}
+                    </Badge>
+                  </UTd>
+                  <UTd>
                     {portal.revokedAt ? (
-                      <span className="text-warning">revogado</span>
+                      <Badge tone="danger" dot>
+                        Revogado
+                      </Badge>
                     ) : isOwner && portal.missingScopes.length > 0 ? (
-                      <span
-                        className="text-warning"
-                        title={`Faltam: ${portal.missingScopes.join(", ")}`}
-                      >
-                        permissões novas disponíveis
-                      </span>
+                      <Badge tone="warning" dot title={`Faltam: ${portal.missingScopes.join(", ")}`}>
+                        Permissões novas
+                      </Badge>
                     ) : (
-                      <span>conectado</span>
+                      <Badge tone="success" dot>
+                        Conectado
+                      </Badge>
                     )}
-                  </Td>
-                  <Td className="text-text-disabled">
-                    {new Date(portal.lastRefreshedAt).toLocaleString("pt-BR")}
-                    <div className="text-[10px]">
+                  </UTd>
+                  <UTd className="text-[13px] text-text-muted">
+                    <div>
+                      Atualizado em {new Date(portal.lastRefreshedAt).toLocaleString("pt-BR")}
+                    </div>
+                    <div className="break-all">
                       {portal.authorizedByEmail
                         ? `conectado por ${portal.authorizedByEmail}`
                         : "conectado por: aparece após reconectar"}
                     </div>
-                  </Td>
-                  <Td>
-                    <div className="flex flex-col gap-0.5">
+                  </UTd>
+                  <UTd className="text-right">
+                    <div className="inline-flex flex-wrap items-center justify-end gap-3">
                       {!portal.revokedAt && (
                         <a
                           href={`https://app.hubspot.com/contacts/${portal.hubId}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-accent underline font-semibold"
+                          className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline"
                         >
-                          abrir portal HubSpot
+                          Abrir no HubSpot
+                          <ExternalLink size={14} aria-hidden />
                         </a>
                       )}
                       {isOwner && (
                         <a
                           href={reconnectHref(portal.hubId)}
-                          className={
-                            portal.revokedAt || portal.missingScopes.length > 0
-                              ? "text-accent underline font-semibold"
-                              : "text-text-disabled underline text-[11px]"
-                          }
+                          className={buttonClasses({
+                            size: "sm",
+                            variant:
+                              portal.revokedAt || portal.missingScopes.length > 0
+                                ? "primary"
+                                : "secondary",
+                          })}
                           title={`Reautorizar este portal na HubSpot. Na tela da HubSpot, escolha o Hub ID ${portal.hubId}.`}
                         >
-                          reconectar
+                          <RefreshCw size={14} aria-hidden />
+                          Reconectar
                         </a>
                       )}
                     </div>
-                  </Td>
-                </tr>
+                  </UTd>
+                </Tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         )}
       </Panel>
 
@@ -326,7 +332,7 @@ export default async function WorkspacePage({
               ? "Cada iniciativa agrupa um trabalho do cliente — pode ser uma reunião, uma implementação grande, ou uma tarefa única."
               : `${initiativeCount} iniciativa${initiativeCount === 1 ? "" : "s"} neste cliente.`}
           </p>
-          {hubspotPortals.some((portal) => !portal.revokedAt) ? (
+          {hasActivePortal ? (
             <Link
               href={`/workspace/${workspace.id}/initiatives/new`}
               className="text-[11px] text-accent underline"
@@ -342,7 +348,7 @@ export default async function WorkspacePage({
         {initiativeCount === 0 ? (
           <div className="text-[12px] text-text-disabled border border-border-dark bg-surface-raised p-3">
             <p className="mb-2">Nenhuma iniciativa ainda.</p>
-            {hubspotPortals.some((portal) => !portal.revokedAt) ? (
+            {hasActivePortal ? (
               <p>
                 Crie a primeira iniciativa para começar. Cada iniciativa carrega
                 seus próprios arquivos (entradas, investigação, entregas) e
