@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
-import { TitleBar } from "@/components/ui/title-bar";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
-import { BackButton, ForwardButton } from "@/components/ui/nav-buttons";
+import { SidebarNav } from "@/components/ui/sidebar-nav";
 
 export default function DashboardLayout({
   children,
@@ -10,63 +9,31 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen grid grid-cols-[220px_1fr] grid-rows-[56px_auto_1fr_20px] bg-bg">
-      <header className="col-span-2 row-start-1">
-        <TitleBar
-          actions={
-            <div className="px-1">
-              <ThemeToggle />
-            </div>
-          }
+    <div className="min-h-screen grid grid-cols-[232px_1fr] grid-rows-[56px_1fr] bg-bg">
+      <div className="row-span-2 bg-surface border-r border-border flex flex-col">
+        <Link
+          href="/clients"
+          className="h-14 flex items-center gap-2.5 px-4 border-b border-border font-semibold text-[15px]"
         >
-          HubSpot Implementation Workspace
-        </TitleBar>
-      </header>
-
-      <div className="col-span-2 row-start-2 bg-surface border-b border-b-border-dark px-2 py-1 flex items-center gap-2 flex-wrap">
-        <BackButton />
-        <ForwardButton />
-        <span className="text-text-disabled mx-2">|</span>
-        <Link href="/" className="text-accent underline">
-          Home
+          <span
+            aria-hidden
+            className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent text-accent-text text-xs font-bold"
+          >
+            IC
+          </span>
+          Implementation Copilot
         </Link>
-        <Link href="/clients" className="text-accent underline">
-          Clientes
-        </Link>
-        <div className="ml-auto">
-          <UserButton />
-        </div>
+        <aside className="flex-1 overflow-auto p-3">
+          <SidebarNav />
+        </aside>
       </div>
 
-      <aside className="row-start-3 bg-surface border-r border-r-border-dark p-2 overflow-auto">
-        <nav className="flex flex-col gap-1">
-          <SidebarLink href="/clients">Clientes</SidebarLink>
-          <SidebarLink href="/usage">Uso</SidebarLink>
-        </nav>
-      </aside>
+      <header className="bg-surface border-b border-border flex items-center justify-end gap-3 px-6">
+        <ThemeToggle />
+        <UserButton />
+      </header>
 
-      <main className="row-start-3 p-4 overflow-auto">{children}</main>
-
-      <footer className="col-span-2 row-start-4 bg-surface border-t border-t-border-light px-2 text-[11px] flex items-center text-text-disabled">
-        Ready
-      </footer>
+      <main className="min-w-0 p-6 overflow-auto">{children}</main>
     </div>
-  );
-}
-
-function SidebarLink({
-  href,
-  children,
-}: {
-  href: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      className="px-2 py-1 text-text-primary hover:bg-accent hover:text-accent-text"
-    >
-      {children}
-    </Link>
   );
 }
