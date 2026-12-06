@@ -26,13 +26,14 @@ export function NewClientForm() {
         placeholder="Nome do cliente"
         required
         disabled={pending}
-        className="flex-1 min-w-[180px]"
+        aria-label="Nome do cliente"
+        className="h-9 flex-1 min-w-[220px]"
       />
-      <Button type="submit" disabled={pending}>
-        {pending ? "Adicionando..." : "+ Adicionar cliente"}
+      <Button type="submit" variant="primary" disabled={pending}>
+        {pending ? "Adicionando…" : "Adicionar cliente"}
       </Button>
       {state.error && (
-        <span className="text-warning text-[11px] basis-full">
+        <span className="text-danger text-[13px] basis-full">
           {state.error}
         </span>
       )}

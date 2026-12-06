@@ -1,4 +1,5 @@
 import type { HubspotConnectionStatus } from "@/lib/workspace/get-hubspot-connection-status";
+import { buttonClasses } from "@/components/ui/button";
 
 type Props = {
   workspaceId: string | null;
@@ -22,23 +23,26 @@ function formatRelative(past: Date, now: Date = new Date()): string {
 export function ConnectHubspotButton({
   workspaceId,
   status,
-  connectedActionLabel = "[reconectar]",
+  connectedActionLabel = "Reconectar",
   connectedActionTitle = "Reautorizar para atualizar escopos OAuth, se a lista de scopes mudou",
 }: Props) {
   if (!workspaceId) {
-    return <span className="text-text-disabled">—</span>;
+    return <span className="text-text-muted">—</span>;
   }
 
   const authorizeUrl = `/api/hubspot/authorize?workspaceId=${workspaceId}`;
 
   if (status.state === "connected") {
     return (
-      <span className="font-mono" title={`Hub ID ${status.hubId}`}>
-          <span aria-hidden>✓</span> {status.hubDomain ?? `Hub ${status.hubId}`}{" "}
-        <span className="text-text-disabled">· verificado {formatRelative(status.lastRefreshedAt)}</span>{" "}
+      <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1" title={`Hub ID ${status.hubId}`}>
+        <span aria-hidden className="h-2 w-2 rounded-full bg-success" />
+        <span className="font-medium text-text-primary">
+          {status.hubDomain ?? `Hub ${status.hubId}`}
+        </span>
+        <span className="text-text-muted">· verificado {formatRelative(status.lastRefreshedAt)}</span>
         <a
           href={authorizeUrl}
-          className="text-text-disabled underline text-[10px] ml-1"
+          className="text-accent font-medium hover:underline"
           title={connectedActionTitle}
         >
           {connectedActionLabel}
@@ -49,11 +53,12 @@ export function ConnectHubspotButton({
 
   if (status.state === "revoked") {
     return (
-      <span title={status.hubDomain ?? `Hub ID ${status.hubId}`}>
-        <span className="text-warning">
-          <span aria-hidden>⚠</span> Revoked
-        </span>{" "}
-        <a href={authorizeUrl} className="underline">
+      <span
+        className="inline-flex flex-wrap items-center gap-2"
+        title={status.hubDomain ?? `Hub ID ${status.hubId}`}
+      >
+        <span className="font-medium text-warning">Conexão revogada</span>
+        <a href={authorizeUrl} className={buttonClasses({ size: "sm" })}>
           Reconectar
         </a>
       </span>
@@ -61,10 +66,7 @@ export function ConnectHubspotButton({
   }
 
   return (
-    <a
-      href={authorizeUrl}
-      className="inline-block px-2 py-0.5 bg-surface-raised border border-border-dark hover:bg-surface"
-    >
+    <a href={authorizeUrl} className={buttonClasses({ variant: "primary", size: "sm" })}>
       Conectar portal HubSpot
     </a>
   );
