@@ -103,22 +103,22 @@ export function TemplatesDrawer({ open, workspaceId, contextFiles, onClose, onPi
         if (e.target === e.currentTarget) handleClose();
       }}
     >
-      <aside className="w-full max-w-md h-full bg-surface border-l-2 border-l-border-light shadow-none flex flex-col">
-        <header className="flex items-center justify-between px-2 py-1 bg-accent text-accent-text border-b-2 border-b-border-darker">
-          <span className="font-bold text-[12px]">📋 Templates</span>
+      <aside className="flex h-full w-full max-w-md flex-col border-l border-border bg-surface shadow-xl">
+        <header className="flex h-14 items-center justify-between border-b border-border px-5">
+          <span className="text-[15px] font-semibold">Templates</span>
           <button
             type="button"
             onClick={handleClose}
-            className="px-2 bg-surface-raised text-text-primary border border-border "
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-lg text-text-muted hover:bg-surface-raised hover:text-text-primary"
             aria-label="Fechar"
           >
             ×
           </button>
         </header>
 
-        <div className="flex-1 overflow-y-auto px-3 py-3">
+        <div className="flex-1 overflow-y-auto px-5 py-4">
           {error && (
-            <div className="mb-3 p-2 border border-warning text-warning bg-surface-raised text-[11px]">
+            <div className="mb-3 p-2 border border-warning text-warning bg-surface-raised text-[13px]">
               {error}
             </div>
           )}
@@ -155,7 +155,7 @@ function CategoryList({
     <div className="space-y-3">
       {Array.from(byCategory.entries()).map(([cat, items]) => (
         <section key={cat}>
-          <h3 className="text-[10px] uppercase tracking-wide text-text-disabled mb-1">
+          <h3 className="text-xs uppercase tracking-wide text-text-muted mb-1">
             {CATEGORY_LABEL[cat]}
           </h3>
           <ul className="space-y-1">
@@ -165,10 +165,10 @@ function CategoryList({
                   type="button"
                   disabled={disabled}
                   onClick={() => onPick(tpl)}
-                  className="w-full text-left px-2 py-1 bg-surface-raised border border-border disabled:text-text-disabled"
+                  className="w-full text-left px-2 py-1 bg-surface-raised border border-border disabled:text-text-muted"
                 >
-                  <div className="text-[12px] font-bold">{tpl.name}</div>
-                  <div className="text-[11px] text-text-disabled mt-0.5">
+                  <div className="text-sm font-semibold">{tpl.name}</div>
+                  <div className="text-[13px] text-text-muted mt-0.5">
                     {tpl.description}
                   </div>
                 </button>
@@ -214,12 +214,12 @@ function ParameterForm({
         <button
           type="button"
           onClick={onCancel}
-          className="text-[11px] text-accent underline"
+          className="text-[13px] text-accent font-medium hover:underline"
         >
           ← Voltar
         </button>
-        <h3 className="text-[13px] font-bold mt-1">{template.name}</h3>
-        <p className="text-[11px] text-text-disabled mt-0.5">{template.description}</p>
+        <h3 className="text-[13px] font-semibold mt-1">{template.name}</h3>
+        <p className="text-[13px] text-text-muted mt-0.5">{template.description}</p>
       </div>
 
       {(template.parameters ?? []).map((def) => (
@@ -232,7 +232,7 @@ function ParameterForm({
         />
       ))}
 
-      <div className="flex justify-end gap-2 pt-2 border-t border-t-border-dark">
+      <div className="flex justify-end gap-2 pt-2 border-t border-border">
         <Button type="button" onClick={onCancel} disabled={pending}>
           Cancelar
         </Button>
@@ -262,7 +262,7 @@ function ParameterField({
 
   return (
     <div>
-      <label htmlFor={id} className="block text-[11px] font-bold mb-1">
+      <label htmlFor={id} className="block text-[13px] font-semibold mb-1">
         {def.label}
         {requiredMark}
       </label>
@@ -319,7 +319,7 @@ function ParameterField({
         />
       )}
       {def.helperText && (
-        <p className="text-[10px] text-text-disabled mt-0.5">{def.helperText}</p>
+        <p className="text-xs text-text-muted mt-0.5">{def.helperText}</p>
       )}
     </div>
   );

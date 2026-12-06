@@ -14,15 +14,15 @@ export function IncompleteTurnBanner() {
   const [pending, startTransition] = useTransition();
 
   return (
-    <div className="flex items-center justify-between gap-3 px-3 py-2 bg-surface-raised border-2 border-t-warning border-l-warning border-r-warning border-b-warning text-[11px]">
+    <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning-soft px-4 py-2.5 text-[13px]">
       <span>
-        ⏳ Claude pode estar processando ainda. Atualize em alguns segundos para ver o resultado.
+        Claude pode ainda estar processando. Atualize em alguns segundos para ver o resultado.
       </span>
       <button
         type="button"
         disabled={pending}
         onClick={() => startTransition(() => router.refresh())}
-        className="px-2 py-0.5 bg-surface text-text-primary border border-border disabled:text-text-disabled"
+        className="h-8 rounded-lg border border-border-strong bg-surface px-3 font-medium hover:bg-surface-raised disabled:opacity-50"
       >
         {pending ? "Atualizando…" : "Atualizar"}
       </button>

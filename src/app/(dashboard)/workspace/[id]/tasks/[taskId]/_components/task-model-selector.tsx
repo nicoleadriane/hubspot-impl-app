@@ -56,14 +56,14 @@ export function TaskModelSelector({
   }
 
   return (
-    <div className="flex items-center gap-1">
-      <span className="text-text-disabled">Modelo:</span>
+    <div className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border border-border bg-surface-raised/60 py-0.5 pl-3 pr-1 text-[13px]">
+      <span className="text-text-muted">Modelo:</span>
       <select
         value={value}
         onChange={onChange}
         disabled={pending}
         title={`Provider: ${PROVIDER_LABELS[providerId]}`}
-        className="px-1 py-0.5 bg-bg border border-border-darker"
+        className="h-7 rounded-full border-0 bg-transparent py-0 pl-1 pr-7 font-medium"
       >
         <option value="">
           Herda iniciativa
@@ -75,7 +75,7 @@ export function TaskModelSelector({
           </option>
         ))}
       </select>
-      {error && <span className="text-warning ml-2">{error}</span>}
+      {error && <span className="basis-full pl-1 text-xs text-danger">{error}</span>}
     </div>
   );
 }

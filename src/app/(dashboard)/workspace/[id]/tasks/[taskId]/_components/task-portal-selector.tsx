@@ -31,7 +31,7 @@ export function TaskPortalSelector({
 
   if (portals.length === 0) {
     return (
-      <div className="border border-warning bg-surface-raised px-2 py-1 text-warning">
+      <div className="rounded-full bg-warning-soft px-3 py-1 text-[13px] text-warning">
         Aplicando em: nenhum portal ativo. Conecte um portal antes de usar tools HubSpot.
       </div>
     );
@@ -39,16 +39,16 @@ export function TaskPortalSelector({
 
   if (portals.length === 1 && current) {
     return (
-      <div className="border border-border-dark bg-surface-raised px-2 py-1">
-        <span className="text-text-disabled">Aplicando em:</span>{" "}
+      <div className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border border-border bg-surface-raised/60 py-0.5 pl-3 pr-1 text-[13px] pr-3">
+        <span className="text-text-muted">Aplicando em:</span>{" "}
         <strong>{current.typeLabel}</strong> · {current.label} · Hub ID {current.hubId}
       </div>
     );
   }
 
   return (
-    <label className="inline-flex max-w-full flex-wrap items-center gap-1 border border-warning bg-surface-raised px-2 py-1">
-      <span className="text-warning font-bold">Aplicando em</span>
+    <label className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border border-warning/40 bg-warning-soft py-0.5 pl-3 pr-1 text-[13px]">
+      <span className="text-warning font-semibold">Aplicando em</span>
       <select
         value={selectedId}
         disabled={pending}
@@ -75,7 +75,7 @@ export function TaskPortalSelector({
             router.refresh();
           });
         }}
-        className="max-w-[360px] bg-bg px-1 py-0.5 border border-border "
+        className="h-7 max-w-[360px] rounded-full border-0 bg-transparent py-0 pl-1 pr-7 font-medium"
       >
         <option value="" disabled>
           Escolha o portal
@@ -86,10 +86,10 @@ export function TaskPortalSelector({
           </option>
         ))}
       </select>
-      <span className="text-[10px] text-text-disabled">
+      <span className="text-xs text-text-muted">
         {pending ? "salvando..." : "writes exigem aprovação neste portal"}
       </span>
-      {error && <span className="basis-full text-[10px] text-warning">{error}</span>}
+      {error && <span className="basis-full pl-1 text-xs text-danger">{error}</span>}
     </label>
   );
 }

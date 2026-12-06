@@ -53,30 +53,30 @@ export const MARKDOWN_COMPONENTS = {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-accent underline"
+      className="text-accent font-medium hover:underline"
     >
       {children}
     </a>
   ),
   table: ({ children, ...props }: React.ComponentProps<"table">) => (
-    <div className="overflow-x-auto -mx-1 my-1">
-      <table {...props} className="border-collapse">
+    <div className="my-2 overflow-x-auto rounded-lg border border-border">
+      <table {...props} className="w-full border-collapse text-[13px]">
         {children}
       </table>
     </div>
   ),
   th: ({ children, ...props }: React.ComponentProps<"th">) => (
-    <th {...props} className="border border-border-dark px-2 py-1 bg-surface text-left">
+    <th {...props} className="border-b border-border bg-surface-raised px-3 py-2 text-left font-medium">
       {children}
     </th>
   ),
   td: ({ children, ...props }: React.ComponentProps<"td">) => (
-    <td {...props} className="border border-border-dark px-2 py-1 align-top">
+    <td {...props} className="border-b border-border px-3 py-2 align-top">
       {children}
     </td>
   ),
   code: ({ children, ...props }: React.ComponentProps<"code">) => (
-    <code {...props} className="font-mono text-[11px] bg-surface-raised px-1">
+    <code {...props} className="rounded bg-surface-raised px-1.5 py-0.5 font-mono text-sm">
       {children}
     </code>
   ),
@@ -120,20 +120,17 @@ export function MessageBubble({
   const serverToolUseBlocks = getServerToolUses(message.content);
   const webSearchResults = getWebSearchResults(message.content);
 
-  const align = isUser ? "items-end" : "items-start";
-  const bubbleTone = isUser
-    ? "bg-accent text-accent-text"
-    : "bg-surface text-text-primary";
-
   return (
-    <div className={`flex flex-col ${align} my-2 max-w-full`}>
+    <div className={`my-4 flex max-w-full gap-3 ${isUser ? "justify-end" : ""}`}>
+      {!isUser && <AssistantAvatar />}
+      <div
+        className={`flex min-w-0 flex-col ${isUser ? "max-w-[80%] items-end" : "flex-1 items-start"}`}
+      >
       {(textBlocks.length > 0 || imageBlocks.length > 0) && (
-        <div
-          className={`max-w-[80%] ${bubbleTone} px-3 py-2 border border-border `}
-        >
+        <div className={isUser ? USER_BUBBLE : "max-w-full"}>
           {imageBlocks.length > 0 && <MessageImages images={imageBlocks} />}
           {textBlocks.map((block, i) => (
-            <div key={i} className="prose-chat text-[13px] leading-snug">
+            <div key={i} className="prose-chat text-sm leading-relaxed">
               <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
                 {normalizeGfmTables(block.text)}
               </ReactMarkdown>
@@ -143,7 +140,7 @@ export function MessageBubble({
       )}
 
       {(toolUseBlocks.length > 0 || serverToolUseBlocks.length > 0) && (
-        <div className="w-full max-w-[80%] mt-1 space-y-1">
+        <div className="mt-2 w-full space-y-2">
           {toolUseBlocks.map((tu) => {
             const match = toolResults.get(tu.id);
             const approval = approvalsByToolUseId[tu.id];
@@ -195,13 +192,28 @@ export function MessageBubble({
         </div>
       )}
 
-      <div className="text-[10px] text-text-disabled mt-0.5 px-1">
-        {isUser ? "você" : "Claude"} · {formatTime(message.created_at)}
+      <div className="mt-1 px-1 text-xs text-text-muted">
+        {isUser ? "Você" : "Claude"} · {formatTime(message.created_at)}
         {!isUser && message.costMicroUsd && message.costMicroUsd > 0
           ? ` · ${formatCost(message.costMicroUsd)}`
           : ""}
       </div>
+      </div>
     </div>
+  );
+}
+
+export const USER_BUBBLE =
+  "rounded-2xl rounded-br-md bg-accent-soft px-4 py-2.5 text-text-primary";
+
+export function AssistantAvatar() {
+  return (
+    <span
+      aria-hidden
+      className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent text-xs font-semibold text-accent-text"
+    >
+      C
+    </span>
   );
 }
 
@@ -216,7 +228,7 @@ function MessageImages({ images }: { images: ImageBlock[] }) {
           width={280}
           height={200}
           unoptimized
-          className="h-auto max-h-64 w-auto max-w-[280px] object-contain border border-border-dark bg-bg"
+          className="h-auto max-h-64 w-auto max-w-[280px] object-contain rounded-lg border border-border bg-bg"
         />
       ))}
     </div>

@@ -8,10 +8,12 @@ import type { ChatImageAttachment } from "@/lib/claude/image-attachments";
 import { getToolResultMap } from "@/lib/claude/message-blocks";
 import { normalizeGfmTables } from "@/lib/markdown/normalize-gfm-tables";
 import {
+  AssistantAvatar,
   MARKDOWN_COMPONENTS,
   MessageBubble,
   type MessageRow,
   type ToolResultLookup,
+  USER_BUBBLE,
 } from "./message-bubble";
 import { ToolCard } from "./tool-card";
 import type { ChatPhase, StreamingToolCall } from "./use-chat";
@@ -88,9 +90,9 @@ export function MessageList({
     !optimisticUserMessage;
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 py-3 bg-bg">
+    <div className="flex-1 overflow-y-auto bg-surface px-6 py-4">
       {showEmptyState && (
-        <div className="text-center text-text-disabled text-[12px] mt-8">
+        <div className="mt-10 text-center text-sm text-text-muted">
           Pronto. Sobre o que vamos trabalhar?
         </div>
       )}
@@ -142,12 +144,8 @@ function OptimisticUserMessage({
   failed: boolean;
 }) {
   return (
-    <div className="flex flex-col items-end my-2 max-w-full">
-      <div
-        className={`max-w-[80%] bg-accent text-accent-text px-3 py-2 rounded-2xl${
-          failed ? " opacity-60" : ""
-        }`}
-      >
+    <div className="my-4 flex max-w-full flex-col items-end">
+      <div className={`max-w-[80%] ${USER_BUBBLE}${failed ? " opacity-60" : ""}`}>
         {images.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-2">
             {images.map((image, index) => (
@@ -158,21 +156,21 @@ function OptimisticUserMessage({
                 width={220}
                 height={160}
                 unoptimized
-                className="h-auto max-h-48 w-auto max-w-[220px] object-contain border border-border-dark bg-bg"
+                className="h-auto max-h-48 w-auto max-w-[220px] object-contain rounded-lg border border-border bg-bg"
               />
             ))}
           </div>
         )}
         {text && (
-          <div className="prose-chat text-[13px] leading-snug">
+          <div className="prose-chat text-sm leading-relaxed">
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
               {normalizeGfmTables(text)}
             </ReactMarkdown>
           </div>
         )}
       </div>
-      <div className="text-[10px] text-text-disabled mt-0.5 px-1">
-        você · {failed ? "falhou" : "enviando…"}
+      <div className="mt-1 px-1 text-xs text-text-muted">
+        Você · {failed ? "falhou" : "enviando…"}
       </div>
     </div>
   );
@@ -204,10 +202,12 @@ function StreamingTurn({
   onReject: () => void;
 }) {
   return (
-    <div className="flex flex-col items-start my-2 max-w-full">
+    <div className="my-4 flex max-w-full gap-3">
+      <AssistantAvatar />
+      <div className="flex min-w-0 flex-1 flex-col items-start">
       {text && (
-        <div className="max-w-[80%] bg-surface text-text-primary px-3 py-2 border border-border ">
-          <div className="prose-chat text-[13px] leading-snug">
+        <div className="max-w-full">
+          <div className="prose-chat text-sm leading-relaxed">
             <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
               {normalizeGfmTables(text)}
             </ReactMarkdown>
@@ -215,7 +215,7 @@ function StreamingTurn({
         </div>
       )}
       {toolCalls.length > 0 && (
-        <div className="w-full max-w-[80%] mt-1 space-y-1">
+        <div className="mt-2 w-full space-y-2">
           {toolCalls.map((tc) => (
             <ToolCard
               key={tc.toolUseId}
@@ -250,8 +250,7 @@ function StreamingTurn({
           ))}
         </div>
       )}
-      <div className="text-[10px] text-text-disabled mt-0.5 px-1">
-        Claude · digitando…
+      <div className="mt-1 px-1 text-xs text-text-muted">Claude · escrevendo…</div>
       </div>
     </div>
   );

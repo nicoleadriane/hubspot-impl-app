@@ -11,10 +11,10 @@ const TASK_STATUSES = [
 ] as const;
 
 const STATUS_TONE: Record<TaskStatus, string> = {
-  open: "bg-yellow-300 text-black border-border-darker",
-  in_progress: "bg-orange-500 text-white border-border-darker",
-  done: "bg-success text-accent-text border-border-darker",
-  archived: "bg-surface text-text-disabled border-border-dark",
+  open: "bg-surface text-text-primary",
+  in_progress: "bg-accent-soft text-accent-soft-text",
+  done: "bg-success-soft text-success",
+  archived: "bg-surface-raised text-text-muted",
 };
 
 type TaskStatus = (typeof TASK_STATUSES)[number]["value"];
@@ -56,13 +56,13 @@ export function TaskStatusSelector({
   }
 
   return (
-    <div className="inline-flex items-center gap-1">
-      <span className="text-text-disabled">Status:</span>
+    <div className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full border border-border bg-surface-raised/60 py-0.5 pl-3 pr-1 text-[13px]">
+      <span className="text-text-muted">Status:</span>
       <select
         value={value}
         onChange={onChange}
         disabled={pending}
-        className={`px-1 py-0.5 border font-bold ${STATUS_TONE[value]}`}
+        className={`h-7 rounded-full border-0 py-0 pl-2.5 pr-7 font-semibold ${STATUS_TONE[value]}`}
       >
         {TASK_STATUSES.map((status) => (
           <option key={status.value} value={status.value}>
@@ -70,7 +70,7 @@ export function TaskStatusSelector({
           </option>
         ))}
       </select>
-      {error && <span className="text-warning ml-2">{error}</span>}
+      {error && <span className="basis-full pl-1 text-xs text-danger">{error}</span>}
     </div>
   );
 }

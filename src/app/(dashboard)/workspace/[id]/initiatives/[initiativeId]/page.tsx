@@ -162,14 +162,14 @@ export default async function InitiativeWorkbenchPage({
 
       <section className="min-w-0 overflow-hidden">
         {activeTask && chatData ? (
-          <div className="flex h-full min-h-0 flex-col gap-2">
-            <Panel title="Chat">
+          <div className="flex h-full min-h-0 flex-col gap-3">
+            <div className="rounded-xl border border-border bg-surface px-5 py-3.5">
               <div className="flex items-start justify-between gap-2 text-[13px]">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold" title={activeTask.title}>
+                  <h1 className="truncate text-base font-semibold" title={activeTask.title}>
                     {activeTask.title}
-                  </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  </h1>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
                     <TaskStatusSelector
                       workspaceId={workspaceId}
                       taskId={activeTask.id}
@@ -191,7 +191,7 @@ export default async function InitiativeWorkbenchPage({
                   </div>
                 </div>
               </div>
-            </Panel>
+            </div>
             {chatData.incompleteTurn && <IncompleteTurnBanner />}
             <ChatClient
               workspaceId={workspaceId}

@@ -190,7 +190,7 @@ export function ChatClient({
   }, []);
 
   return (
-    <div className="flex flex-col h-[calc(100vh-180px)] min-h-[420px] bg-surface border border-border ">
+    <div className="flex h-[calc(100vh-180px)] min-h-[420px] flex-col overflow-hidden rounded-xl border border-border bg-surface">
       <MessageList
         messages={messages}
         approvalsByToolUseId={approvalsByToolUseId}
@@ -204,7 +204,7 @@ export function ChatClient({
         onReject={handleReject}
       />
       {error && (
-        <div className="px-3 py-2 border-t border-t-warning bg-surface-raised text-[11px] text-warning">
+        <div role="alert" className="border-t border-danger/30 bg-danger-soft px-4 py-2 text-[13px] text-danger">
           Erro: {error}
         </div>
       )}
