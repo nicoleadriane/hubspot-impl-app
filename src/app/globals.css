@@ -1,6 +1,13 @@
 @import "tailwindcss";
 
 /*
+ * Collapsible app sidebar: <html data-sidebar="collapsed"> (set by the init
+ * script in app/layout.tsx and by SidebarToggle) shrinks the left menu to an
+ * icon rail. `collapsed:` hides labels while it is collapsed.
+ */
+@custom-variant collapsed (&:where([data-sidebar="collapsed"], [data-sidebar="collapsed"] *));
+
+/*
  * Design tokens — see docs/adr/0009-modern-visual-direction.md.
  *
  * Neutral light base, white cards, one accent, soft status colors.
@@ -8,6 +15,7 @@
  * removed once every screen moved to the new tokens.
  */
 :root {
+  --sidebar-w: 232px;
   --bg: #f6f7f9; /* page background */
   --surface: #ffffff; /* cards, panels, inputs */
   --surface-raised: #f2f4f7; /* subtle fills: hover, secondary areas */
@@ -49,6 +57,10 @@
   --danger: #f2877b;
   --danger-soft: #3a1a17;
   --focus-ring: #8b98f0;
+}
+
+[data-sidebar="collapsed"] {
+  --sidebar-w: 64px;
 }
 
 @theme inline {
