@@ -28,6 +28,9 @@ const themeInitScript = `(() => {
     const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     const theme = stored ?? (prefersDark ? 'dark' : 'light');
     document.documentElement.dataset.theme = theme;
+    if (localStorage.getItem('sidebar') === 'collapsed') {
+      document.documentElement.dataset.sidebar = 'collapsed';
+    }
   } catch (_) {
     document.documentElement.dataset.theme = 'light';
   }

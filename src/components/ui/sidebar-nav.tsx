@@ -21,14 +21,15 @@ export function SidebarNav() {
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
-            className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
+            title={label}
+            className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm whitespace-nowrap transition-colors collapsed:justify-center collapsed:px-0 ${
               active
                 ? "bg-accent-soft text-accent-soft-text font-semibold"
                 : "text-text-muted hover:bg-surface-raised hover:text-text-primary"
             }`}
           >
             <Icon size={18} aria-hidden />
-            {label}
+            <span className="collapsed:hidden">{label}</span>
           </Link>
         );
       })}
