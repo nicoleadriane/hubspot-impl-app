@@ -5,31 +5,20 @@ type Props = {
   actions?: ReactNode;
 };
 
+/** App top bar: product name on the left, actions (theme, user) on the right. */
 export function TitleBar({ children, actions }: Props) {
   return (
-    <div className="h-7 bg-accent text-accent-text flex items-center justify-between px-1 select-none">
-      <span className="text-[11px] font-bold px-1 truncate">{children}</span>
-      <div className="flex items-center gap-0.5">
-        {actions ?? (
-          <>
-            <WindowButton>_</WindowButton>
-            <WindowButton>□</WindowButton>
-            <WindowButton>×</WindowButton>
-          </>
-        )}
-      </div>
+    <div className="h-14 bg-surface border-b border-border flex items-center justify-between px-4 select-none">
+      <span className="flex items-center gap-2.5 font-semibold text-[15px] truncate">
+        <span
+          aria-hidden
+          className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent text-accent-text text-xs font-bold"
+        >
+          IC
+        </span>
+        {children}
+      </span>
+      {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
-  );
-}
-
-function WindowButton({ children }: { children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      tabIndex={-1}
-      className="w-5 h-5 flex items-center justify-center text-text-primary bg-surface-raised border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark text-[10px] leading-none"
-    >
-      {children}
-    </button>
   );
 }

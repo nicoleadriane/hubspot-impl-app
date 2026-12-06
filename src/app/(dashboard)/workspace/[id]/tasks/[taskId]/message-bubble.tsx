@@ -129,7 +129,7 @@ export function MessageBubble({
     <div className={`flex flex-col ${align} my-2 max-w-full`}>
       {(textBlocks.length > 0 || imageBlocks.length > 0) && (
         <div
-          className={`max-w-[80%] ${bubbleTone} px-3 py-2 border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark outline outline-1 outline-border-darker`}
+          className={`max-w-[80%] ${bubbleTone} px-3 py-2 border border-border `}
         >
           {imageBlocks.length > 0 && <MessageImages images={imageBlocks} />}
           {textBlocks.map((block, i) => (

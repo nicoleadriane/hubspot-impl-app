@@ -22,7 +22,7 @@ export function IncompleteTurnBanner() {
         type="button"
         disabled={pending}
         onClick={() => startTransition(() => router.refresh())}
-        className="px-2 py-0.5 bg-surface text-text-primary border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark active:border-t-border-dark active:border-l-border-dark active:border-r-border-light active:border-b-border-light disabled:text-text-disabled"
+        className="px-2 py-0.5 bg-surface text-text-primary border border-border disabled:text-text-disabled"
       >
         {pending ? "Atualizando…" : "Atualizar"}
       </button>

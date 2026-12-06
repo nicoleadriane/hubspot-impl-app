@@ -71,108 +71,18 @@ A workspace app for managing HubSpot implementations — one space per client, o
 
 ## Branding & Design
 
-### Philosophy
-The UI draws from **Windows 95 aesthetics** — utilitarian, structured, and familiar. No gradients, no blur, no rounded corners trying to be friendly. Every pixel serves a function.
+Modern, clean UI that follows the same principles as HubSpot's interface (clarity, white cards on a light page, generous spacing, one accent color, soft status colors) without copying its brand. Full decision and tokens: [ADR 0009](docs/adr/0009-modern-visual-direction.md). Tokens live in `src/app/globals.css`; base components in `src/components/ui/`.
 
----
-
-### Color Palette — Light Mode
-
-| Token | Hex | Usage |
+| Token | Light | Usage |
 |---|---|---|
-| `--color-bg` | `#FFFFFF` | Page background |
-| `--color-surface` | `#D4D0C8` | Panels, sidebars, cards |
-| `--color-surface-raised` | `#ECECEC` | Buttons, inputs, toolbars |
-| `--color-border-light` | `#FFFFFF` | Top/left highlight borders (3D effect) |
-| `--color-border-dark` | `#808080` | Bottom/right shadow borders (3D effect) |
-| `--color-border-darker` | `#000000` | Outer frame borders |
-| `--color-text-primary` | `#000000` | All primary text |
-| `--color-text-disabled` | `#808080` | Disabled states, secondary labels |
-| `--color-accent` | `#000080` | Title bars, selected items (Windows navy) |
-| `--color-accent-text` | `#FFFFFF` | Text on accent backgrounds |
+| `bg` | `#F6F7F9` | Page background |
+| `surface` | `#FFFFFF` | Cards, panels, inputs |
+| `border` / `border-strong` | `#E4E7EC` / `#D0D5DD` | Borders, dividers |
+| `text-primary` / `text-muted` | `#1D2433` / `#5B6474` | Text |
+| `accent` | `#4558D6` | Primary buttons, links, selection |
+| `success` / `warning` / `danger` (+ `-soft`) | | Status badges and banners |
 
----
-
-### Color Palette — Dark Mode
-
-| Token | Hex | Usage |
-|---|---|---|
-| `--color-bg` | `#1a1a1a` | Page background |
-| `--color-surface` | `#2a2a2a` | Panels, sidebars, toolbars |
-| `--color-raised` | `#333333` | Buttons, raised elements |
-| `--color-light` | `#3d3d3d` | Hover states |
-| `--color-highlight` | `#555555` | Top/left border highlight (3D effect) |
-| `--color-border` | `#000000` | Bottom/right shadow borders |
-| `--color-navy` | `#1a3a6e` | Title bars, selected items |
-| `--color-navy-hover` | `#254d94` | Active navy hover |
-| `--color-accent` | `#4a7fd4` | Accent blue |
-| `--color-text` | `#d4d0c8` | Primary text |
-| `--color-text-dim` | `#888880` | Secondary text, disabled states |
-| `--color-text-bright` | `#f0ece0` | Text on dark/navy backgrounds |
-| `--color-green` | `#4caf7d` | Success, context active indicator |
-| `--color-yellow` | `#c8b84a` | Context bar warning/info |
-
----
-
-### Typography
-
-| Role | Font | Size |
-|---|---|---|
-| UI / Labels | `MS Sans Serif`, `Tahoma`, sans-serif | 11–13px |
-| Monospace / Code | `Courier New`, monospace | 12px |
-| Title bars | `MS Sans Serif` bold | 11px |
-
-> No custom web fonts. System fonts only — consistent with the aesthetic.
-
----
-
-### Component Rules
-
-**Buttons**
-- Raised 3D effect using border trick: white top/left, gray bottom/right
-- On press: border inverts (sunken effect)
-- No border-radius
-
-**Windows / Panels**
-- Title bar: `--color-accent` background + white text + close/minimize boxes
-- Body: `--color-surface` background
-- Double border: outer black, inner white+gray (classic Win95 inset)
-
-**Inputs**
-- Sunken inset style (border inverted vs buttons)
-- White background, black text
-- No rounded corners, no box-shadow
-
-**Sidebar (File Tree)**
-- Background: `--color-surface`
-- Selected item: `--color-accent` (navy) with white text
-- Icons: 16x16 pixel-style
-
-**Scrollbars**
-- Custom styled to match Win95 (gray track, raised thumb with arrows)
-
----
-
-### Layout
-
-- **Left sidebar**: 220px fixed — file tree
-- **Main area**: flex fill — task/chat content
-- **Title bar**: 28px fixed top per window/panel
-- **Status bar**: 20px fixed bottom — context info
-- Grid: **no fluid layouts** — fixed widths preferred, pixel-precise spacing
-
----
-
-### Do / Don't
-
-| ✅ Do | ❌ Don't |
-|---|---|
-| Flat pixel-precise borders | Rounded corners (`border-radius`) |
-| 3D raised/sunken effects | Drop shadows (`box-shadow`) |
-| System fonts | Google Fonts / custom typefaces |
-| Solid colors | Gradients, glassmorphism, blur |
-| 16x16 pixel icons | SVG icons with smooth curves |
-| Dense information layout | Generous whitespace / airy layouts |
+Type: Inter 14px (UI), JetBrains Mono (IDs only). Cards 12px radius, buttons/inputs 8px.
 
 ---
 

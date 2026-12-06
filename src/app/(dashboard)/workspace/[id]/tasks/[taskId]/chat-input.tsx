@@ -105,7 +105,7 @@ export const ChatInput = forwardRef<HTMLTextAreaElement, Props>(function ChatInp
           onClick={onOpenTemplates}
           disabled={busy}
           title="Inserir um template no chat"
-          className="px-2 py-1 bg-surface-raised text-text-primary border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark active:border-t-border-dark active:border-l-border-dark active:border-r-border-light active:border-b-border-light disabled:text-text-disabled disabled:cursor-not-allowed"
+          className="px-2 py-1 bg-surface-raised text-text-primary border border-border disabled:text-text-disabled disabled:cursor-not-allowed"
         >
           📋
         </button>
@@ -122,7 +122,7 @@ export const ChatInput = forwardRef<HTMLTextAreaElement, Props>(function ChatInp
           onClick={() => fileInputRef.current?.click()}
           disabled={busy}
           title="Anexar imagem ao chat"
-          className="px-2 py-1 bg-surface-raised text-text-primary border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark active:border-t-border-dark active:border-l-border-dark active:border-r-border-light active:border-b-border-light disabled:text-text-disabled disabled:cursor-not-allowed"
+          className="px-2 py-1 bg-surface-raised text-text-primary border border-border disabled:text-text-disabled disabled:cursor-not-allowed"
         >
           🖼
         </button>
@@ -134,7 +134,7 @@ export const ChatInput = forwardRef<HTMLTextAreaElement, Props>(function ChatInp
           rows={2}
           placeholder={busy ? "Claude está pensando…" : "Digite sua mensagem (Enter envia, Shift+Enter quebra linha)"}
           disabled={busy}
-          className="flex-1 px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker resize-none disabled:bg-surface disabled:text-text-disabled"
+          className="flex-1 px-2 py-1 bg-bg border border-border resize-none disabled:bg-surface disabled:text-text-disabled"
         />
         {busy ? (
           <Button type="button" onClick={onCancel}>

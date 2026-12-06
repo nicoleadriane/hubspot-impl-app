@@ -53,7 +53,7 @@ export function ContextPanel({
         </p>
       )}
 
-      <div className="px-3 py-2 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker max-h-[420px] overflow-y-auto">
+      <div className="px-3 py-2 bg-bg border border-border max-h-[420px] overflow-y-auto">
         {body.trim().length === 0 ? (
           <p className="text-text-disabled text-[11px]">(vazio)</p>
         ) : (

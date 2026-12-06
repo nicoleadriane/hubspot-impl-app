@@ -74,7 +74,7 @@ export function InitiativeSidebar({
   }
 
   return (
-    <aside className="bg-surface border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark outline outline-1 outline-border-darker flex flex-col min-h-[calc(100vh-136px)]">
+    <aside className="bg-surface border border-border flex flex-col min-h-[calc(100vh-136px)]">
       <div className="px-3 py-2 border-b border-b-border-dark">
         <Link
           href={`/workspace/${workspaceId}`}

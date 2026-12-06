@@ -109,7 +109,7 @@ export function TemplatesDrawer({ open, workspaceId, contextFiles, onClose, onPi
           <button
             type="button"
             onClick={handleClose}
-            className="px-2 bg-surface-raised text-text-primary border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark active:border-t-border-dark active:border-l-border-dark active:border-r-border-light active:border-b-border-light"
+            className="px-2 bg-surface-raised text-text-primary border border-border "
             aria-label="Fechar"
           >
             ×
@@ -165,7 +165,7 @@ function CategoryList({
                   type="button"
                   disabled={disabled}
                   onClick={() => onPick(tpl)}
-                  className="w-full text-left px-2 py-1 bg-surface-raised border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark active:border-t-border-dark active:border-l-border-dark active:border-r-border-light active:border-b-border-light disabled:text-text-disabled"
+                  className="w-full text-left px-2 py-1 bg-surface-raised border border-border disabled:text-text-disabled"
                 >
                   <div className="text-[12px] font-bold">{tpl.name}</div>
                   <div className="text-[11px] text-text-disabled mt-0.5">
@@ -258,7 +258,7 @@ function ParameterField({
   const id = `param-${def.name}`;
   const requiredMark = def.required ? <span className="text-warning"> *</span> : null;
   const inputBase =
-    "w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker";
+    "w-full px-2 py-1 bg-bg border border-border ";
 
   return (
     <div>

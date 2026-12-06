@@ -51,7 +51,7 @@ export function NewInitiativeForm({
           maxLength={120}
           required
           placeholder="ex: Reavaliação de Proposta · Reunião semanal 13/05 · Upload de leads"
-          className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker"
+          className="w-full px-2 py-1 bg-bg border border-border "
           autoFocus
         />
       </label>
@@ -64,7 +64,7 @@ export function NewInitiativeForm({
           name="description"
           rows={4}
           placeholder="Contexto, escopo, restrições, link pra material original..."
-          className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker resize-y"
+          className="w-full px-2 py-1 bg-bg border border-border resize-y"
         />
       </label>
 
@@ -82,7 +82,7 @@ export function NewInitiativeForm({
             name="hubspotConnectionId"
             required
             defaultValue={portals.find((portal) => portal.isDefault)?.id ?? portals[0]?.id}
-            className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker"
+            className="w-full px-2 py-1 bg-bg border border-border "
           >
             {portals.map((portal) => (
               <option key={portal.id} value={portal.id}>
@@ -108,7 +108,7 @@ export function NewInitiativeForm({
               setProvider(next);
               setDefaultModel(""); // reset model when provider changes
             }}
-            className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker"
+            className="w-full px-2 py-1 bg-bg border border-border "
           >
             {PROVIDER_IDS.map((id) => (
               <option key={id} value={id} disabled={!PROVIDER_AVAILABLE[id]}>
@@ -127,7 +127,7 @@ export function NewInitiativeForm({
             name="default_model"
             value={defaultModel}
             onChange={(e) => setDefaultModel(e.target.value)}
-            className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker"
+            className="w-full px-2 py-1 bg-bg border border-border "
           >
             <option value="">Default do provider</option>
             {modelsForProvider.map((m) => (

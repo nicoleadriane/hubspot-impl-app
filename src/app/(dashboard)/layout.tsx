@@ -10,7 +10,7 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen grid grid-cols-[220px_1fr] grid-rows-[28px_auto_1fr_20px] bg-bg">
+    <div className="min-h-screen grid grid-cols-[220px_1fr] grid-rows-[56px_auto_1fr_20px] bg-bg">
       <header className="col-span-2 row-start-1">
         <TitleBar
           actions={

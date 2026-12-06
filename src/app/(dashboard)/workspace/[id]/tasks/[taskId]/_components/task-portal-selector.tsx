@@ -75,7 +75,7 @@ export function TaskPortalSelector({
             router.refresh();
           });
         }}
-        className="max-w-[360px] bg-bg px-1 py-0.5 border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker"
+        className="max-w-[360px] bg-bg px-1 py-0.5 border border-border "
       >
         <option value="" disabled>
           Escolha o portal

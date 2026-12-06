@@ -101,7 +101,7 @@ export function ToolCard({
   const policy = toolPolicy ?? getToolPolicy(name);
 
   return (
-    <div className="my-1 text-[11px] bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker">
+    <div className="my-1 text-[11px] bg-bg border border-border ">
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}

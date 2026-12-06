@@ -57,7 +57,7 @@ export function NewTaskForm({
           name="title"
           maxLength={100}
           placeholder="ex: Listar pipelines de Deal · Mapear workflows que tocam TPV"
-          className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker"
+          className="w-full px-2 py-1 bg-bg border border-border "
           autoFocus
         />
       </label>
@@ -68,7 +68,7 @@ export function NewTaskForm({
           name="description"
           rows={6}
           placeholder="Detalhes do que precisa ser feito, restrições, dados de origem..."
-          className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker resize-y"
+          className="w-full px-2 py-1 bg-bg border border-border resize-y"
         />
       </label>
 
@@ -90,7 +90,7 @@ export function NewTaskForm({
             name="hubspotConnectionId"
             required
             defaultValue={defaultPortalId}
-            className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker"
+            className="w-full px-2 py-1 bg-bg border border-border "
           >
             {portals.map((portal) => (
               <option key={portal.id} value={portal.id}>
@@ -118,7 +118,7 @@ export function NewTaskForm({
           name="preferred_model"
           value={model}
           onChange={(e) => setModel(e.target.value)}
-          className="w-full px-2 py-1 bg-bg border-2 border-t-border-dark border-l-border-dark border-r-border-light border-b-border-light outline outline-1 outline-border-darker"
+          className="w-full px-2 py-1 bg-bg border border-border "
         >
           <option value="">Herdar da iniciativa</option>
           {modelsForProvider.map((m) => (

@@ -147,7 +147,7 @@ export default async function InitiativeWorkbenchPage({
   return (
     <>
       <ActiveWorkspacePortalSync portal={activeStripPortal} />
-      <div className="grid h-[calc(100vh-116px)] min-h-[640px] min-w-[1180px] grid-cols-[280px_minmax(460px,1fr)_minmax(380px,520px)] gap-2">
+      <div className="grid h-[calc(100vh-144px)] min-h-[640px] min-w-[1180px] grid-cols-[280px_minmax(460px,1fr)_minmax(380px,520px)] gap-2">
       <ExplorerPane
         workspaceId={workspaceId}
         initiativeId={initiativeId}
@@ -295,7 +295,7 @@ function ExplorerPane({
   }
 
   return (
-    <aside className="flex min-h-0 flex-col border-2 border-t-border-light border-l-border-light border-r-border-dark border-b-border-dark bg-surface outline outline-1 outline-border-darker">
+    <aside className="flex min-h-0 flex-col border border-border bg-surface ">
       <div className="border-b border-b-border-dark px-3 py-2">
         <Link href={`/workspace/${workspaceId}`} className="text-[11px] text-accent underline">
           ← Workspace
