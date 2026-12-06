@@ -20,6 +20,7 @@ import {
 } from "@/lib/workspace-files/types";
 import { readFile } from "@/lib/workspace-files/read-file";
 import { ChatClient } from "../../tasks/[taskId]/chat-client";
+import { buildTaskKickoffMessage } from "@/lib/claude/task-kickoff";
 import { IncompleteTurnBanner } from "../../tasks/[taskId]/incomplete-turn-banner";
 import type { MessageRow } from "../../tasks/[taskId]/message-bubble";
 import { TaskModelSelector } from "../../tasks/[taskId]/_components/task-model-selector";
@@ -91,7 +92,7 @@ export default async function InitiativeWorkbenchPage({
   const [tasksResult, filesResult, workspaceFilesResult, portals] = await Promise.all([
     supabase
       .from("tasks")
-      .select("id, title, status, preferred_model, hubspot_connection_id, created_at")
+      .select("id, title, description, status, preferred_model, hubspot_connection_id, created_at")
       .eq("initiative_id", initiativeId)
       .order("created_at", { ascending: false }),
     supabase
@@ -231,10 +232,14 @@ export default async function InitiativeWorkbenchPage({
             </div>
             {chatData.incompleteTurn && <IncompleteTurnBanner />}
             <ChatClient
+              key={activeTask.id}
               workspaceId={workspaceId}
               taskId={activeTask.id}
               messages={chatData.messages}
               approvalsByToolUseId={chatData.approvalsByToolUseId}
+              kickoffMessage={
+                chatData.messages.length === 0 ? buildTaskKickoffMessage(activeTask) : null
+              }
               contextFiles={workspaceFilesResult.data ?? []}
               approvalTargetPortal={
                 activeTaskPortal
