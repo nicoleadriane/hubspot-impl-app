@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Panel } from "@/components/ui/panel";
+import { Table, THead, Th, Td } from "@/components/ui/table";
 import { formatCost } from "@/lib/format/cost";
 import { requireUser } from "@/lib/auth/require-user";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -27,7 +28,7 @@ export default async function UsagePage() {
   if (!auth.ok) {
     return (
       <Panel title="Uso">
-        <p className="text-text-disabled text-[12px]">Sessão expirada. Faça login.</p>
+        <p className="text-text-muted text-sm">Sessão expirada. Faça login.</p>
       </Panel>
     );
   }
@@ -132,20 +133,23 @@ export default async function UsagePage() {
   }
 
   return (
-    <Panel title="Uso" className="w-full">
-      <p className="text-text-disabled text-[11px] mb-3">
-        Tokens e custo por task em todos os workspaces. Ordenado pela task
-        mais cara primeiro. Custo em USD; tokens incluem input + leituras +
-        criações de cache.
-      </p>
+    <div className="mx-auto w-full max-w-6xl space-y-6">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight">Uso</h1>
+        <p className="mt-1 text-text-muted">
+          Tokens e custo por entrega em todos os workspaces, da mais cara para a mais barata.
+          Custo em USD; tokens incluem entrada, leituras e criações de cache.
+        </p>
+      </header>
+    <Panel title="Entregas" className="w-full">
       {rows.length === 0 ? (
-        <div className="text-[12px] text-text-disabled border border-border-dark bg-surface-raised p-3">
+        <div className="text-sm text-text-muted rounded-lg border border-dashed border-border-strong bg-surface-raised/50 p-5">
           Nenhuma task com uso registrado ainda. Inicie uma conversa com o
           Claude pra ver dados aqui.
         </div>
       ) : (
-        <table className="w-full border border-border-darker">
-          <thead className="bg-surface">
+        <Table>
+          <THead>
             <tr>
               <Th>Cliente</Th>
               <Th>Iniciativa</Th>
@@ -156,41 +160,42 @@ export default async function UsagePage() {
               <Th className="w-24 text-right">Custo</Th>
               <Th>Tools</Th>
             </tr>
-          </thead>
+          </THead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.taskId} className="border-t border-border-dark align-top">
+              <tr key={r.taskId} className="border-b border-border last:border-b-0 align-top hover:bg-surface-raised/40">
                 <Td>{r.clientName}</Td>
-                <Td className="text-text-disabled">{r.initiativeName}</Td>
+                <Td className="text-text-muted">{r.initiativeName}</Td>
                 <Td>
                   <Link
                     href={`/workspace/${r.workspaceId}/initiatives/${r.initiativeId}?chat=${r.taskId}`}
-                    className="text-accent underline"
+                    className="text-accent font-medium hover:underline"
                   >
                     {r.taskTitle}
                   </Link>
                 </Td>
-                <Td className="text-right tabular-nums text-[13px] font-bold">
+                <Td className="text-right tabular-nums">
                   {formatTokenCount(r.inputTokens)}
                 </Td>
-                <Td className="text-right tabular-nums text-[13px] font-bold">
+                <Td className="text-right tabular-nums">
                   {formatTokenCount(r.outputTokens)}
                 </Td>
-                <Td className="text-right tabular-nums text-[13px] font-bold">
+                <Td className="text-right tabular-nums">
                   {r.cacheHitPct === null ? "—" : `${Math.round(r.cacheHitPct)}%`}
                 </Td>
-                <Td className="text-right tabular-nums text-[13px] font-bold">
+                <Td className="text-right tabular-nums">
                   {formatCost(r.costMicroUsd)}
                 </Td>
-                <Td className="text-[12px] text-text-disabled">
+                <Td className="text-sm text-text-muted">
                   {formatTools(r.tools)}
                 </Td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       )}
     </Panel>
+    </div>
   );
 }
 
@@ -252,28 +257,4 @@ function shortenTool(name: string): string {
   return name.replace(/_hubspot_/g, "_").replace(/^read_/, "");
 }
 
-function Th({
-  children,
-  className = "",
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <th
-      className={`text-left px-2 py-1 border-b border-border-darker font-bold ${className}`.trim()}
-    >
-      {children}
-    </th>
-  );
-}
 
-function Td({
-  children,
-  className = "",
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return <td className={`px-2 py-1 ${className}`.trim()}>{children}</td>;
-}

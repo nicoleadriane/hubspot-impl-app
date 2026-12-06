@@ -11,7 +11,7 @@
    - Text `#1D2433`, muted `#5B6474` (≥ 4.5:1 on white).
    - Accent indigo `#4558D6` (one accent only), soft accent `#EEF0FB`.
    - Status pairs (text on soft background): success, warning, danger.
-   - Legacy names (`surface-raised`, `border-light/dark/darker`, `text-disabled`) stay as aliases while screens are migrated, then get removed.
+   - The Windows 95 aliases (`border-light/dark/darker`, `text-disabled`) were kept during the rollout and removed in step 6.
 3. **Type:** Inter (UI) and JetBrains Mono (IDs only) via `next/font`, base 14px. Scale: 24 page title, 16–15 card title, 14 body, 13 secondary, 12 labels.
 4. **Shape:** cards `rounded-xl` (12px), buttons and inputs `rounded-lg` (8px), 1px borders, almost no shadow, spacing on a 4px grid.
 5. **Components:** keep Tailwind; build a small set of our own components in `src/components/ui/` (Button with variants, Panel/card, badges, table, etc.) following shadcn/ui patterns, **without** adding shadcn/Radix now. Icons: `lucide-react` when needed. Revisit adding Radix primitives only when we need complex accessible widgets (menus, dialogs, comboboxes).
@@ -20,7 +20,8 @@
 ## Consequences
 
 - PR 1 changes global tokens, so every screen changes at once; old 3D bevel classes were flattened mechanically to `border border-border`. Some screens will look "in between" until their own PR.
-- Dark mode is kept and re-tuned with the same token names.
+- Dark mode is kept and re-tuned with the same token names. All text/background pairs used by badges, alerts and buttons pass WCAG AA (≥ 4.5:1) in light and dark.
+- Motion respects `prefers-reduced-motion`.
 - The README "Branding & Design" section now points here instead of describing Windows 95.
 
 ## Alternatives considered

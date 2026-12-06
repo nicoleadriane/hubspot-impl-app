@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 type FileDropInputProps = {
@@ -78,8 +79,8 @@ export function FileDropInput({
         }`
       : "Nenhum arquivo selecionado";
   const tone = dragActive
-    ? "bg-accent text-accent-text border-border-darker"
-    : "bg-bg text-text-primary border-border-dark";
+    ? "border-accent bg-accent-soft text-accent-soft-text"
+    : "border-border-strong bg-surface-raised/40 text-text-muted";
 
   return (
     <div className={["min-w-[280px]", className].filter(Boolean).join(" ")}>
@@ -95,53 +96,43 @@ export function FileDropInput({
         onChange={syncFileCount}
         className="sr-only"
       />
-      <div className="flex items-stretch gap-2">
-        <div
-          aria-live="polite"
-          className={[
-            "flex min-h-8 flex-1 items-center border px-2 py-1 text-[11px]",
-            "border-t-border-darker border-l-border-darker border-r-border-light border-b-border-light",
-            disabled ? "text-text-disabled opacity-70" : "bg-bg text-text-primary",
-          ].join(" ")}
-        >
-          {summary}
-        </div>
-        <Button type="button" disabled={disabled} onClick={openFileDialog}>
-          + Selecionar arquivo(s)
-        </Button>
-      </div>
       <div
         onDragOver={onDragOver}
         onDragEnter={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}
         className={[
-          "mt-2 flex min-h-[58px] items-center justify-between gap-3 border px-3 py-2 text-[11px]",
-          "border-t-border-darker border-l-border-darker border-r-border-light border-b-border-light",
-          disabled ? "text-text-disabled opacity-70" : tone,
+          "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3 text-[13px] transition-colors",
+          disabled ? "opacity-60" : tone,
         ].join(" ")}
       >
-        <span>{dragActive ? "Solte para anexar" : "Solte os arquivos aqui"}</span>
-        <span className="font-mono text-[10px] text-current">{summary}</span>
+        <span className="flex items-center gap-2.5">
+          <Upload size={18} aria-hidden className="shrink-0" />
+          <span>
+            {dragActive ? "Solte para anexar" : "Arraste arquivos aqui"}
+            <span aria-live="polite" className="block text-xs text-text-muted">
+              {summary}
+            </span>
+          </span>
+        </span>
+        <Button type="button" size="sm" disabled={disabled} onClick={openFileDialog}>
+          Selecionar arquivos
+        </Button>
       </div>
       {selectedFiles.length > 0 && (
-        <div className="mt-2 border border-border-darker text-[11px]">
-          <div className="grid grid-cols-[1fr_110px] border-b border-border-dark bg-surface px-2 py-1 font-bold">
-            <span>Arquivo selecionado</span>
-            <span>Tamanho</span>
-          </div>
+        <ul className="mt-2 divide-y divide-border rounded-lg border border-border text-[13px]">
           {selectedFiles.map((file) => (
-            <div
+            <li
               key={`${file.name}-${file.size}-${file.lastModified}`}
-              className="grid grid-cols-[1fr_110px] border-b border-border-dark px-2 py-1 last:border-b-0"
+              className="flex items-center justify-between gap-3 px-3 py-1.5"
             >
               <span className="truncate" title={file.name}>
                 {file.name}
               </span>
-              <span className="font-mono">{formatBytes(file.size)}</span>
-            </div>
+              <span className="shrink-0 text-xs text-text-muted">{formatBytes(file.size)}</span>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );
