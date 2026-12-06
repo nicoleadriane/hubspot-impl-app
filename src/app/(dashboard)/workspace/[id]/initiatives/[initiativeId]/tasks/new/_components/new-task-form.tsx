@@ -50,8 +50,8 @@ export function NewTaskForm({
       <input type="hidden" name="initiativeId" value={initiativeId} />
 
       <label className="block">
-        <span className="text-[11px] mb-1 block">
-          Título <span className="text-text-disabled">(opcional — gerado do escopo se vazio)</span>
+        <span className="text-[13px] mb-1 block">
+          Título <span className="text-text-muted">(opcional — gerado do escopo se vazio)</span>
         </span>
         <input
           name="title"
@@ -63,7 +63,7 @@ export function NewTaskForm({
       </label>
 
       <label className="block">
-        <span className="text-[11px] mb-1 block">Escopo</span>
+        <span className="text-[13px] mb-1 block">Escopo</span>
         <textarea
           name="description"
           rows={6}
@@ -73,16 +73,16 @@ export function NewTaskForm({
       </label>
 
       {singlePortal ? (
-        <div className="border border-border-dark bg-surface-raised px-2 py-1 text-[11px]">
+        <div className="rounded-lg border border-border bg-surface-raised px-2 py-1 text-[13px]">
           <input type="hidden" name="hubspotConnectionId" value={singlePortal.id} />
-          <span className="font-bold">Portal da entrega:</span>{" "}
+          <span className="font-semibold">Portal da entrega:</span>{" "}
           {singlePortal.label} · {singlePortal.typeLabel} · Hub ID {singlePortal.hubId}
         </div>
       ) : portals.length > 1 ? (
         <label className="block">
-          <span className="text-[11px] mb-1 block">
+          <span className="text-[13px] mb-1 block">
             Portal da entrega{" "}
-            <span className="text-text-disabled">
+            <span className="text-text-muted">
               (todas as tools HubSpot desta conversa usam este portal)
             </span>
           </span>
@@ -101,15 +101,15 @@ export function NewTaskForm({
           </select>
         </label>
       ) : (
-        <div className="border border-warning bg-surface-raised px-2 py-1 text-[11px] text-warning">
+        <div className="border border-warning bg-surface-raised px-2 py-1 text-[13px] text-warning">
           Conecte um portal HubSpot antes de criar entregas.
         </div>
       )}
 
       <label className="block">
-        <span className="text-[11px] mb-1 block">
+        <span className="text-[13px] mb-1 block">
           Modelo{" "}
-          <span className="text-text-disabled">
+          <span className="text-text-muted">
             ({PROVIDER_LABELS[providerId]} · padrão da iniciativa:{" "}
             {initiativeDefaultModel ?? "default do provider"})
           </span>
@@ -130,7 +130,7 @@ export function NewTaskForm({
       </label>
 
       {!state.ok && state.error && (
-        <div className="p-2 border border-warning text-warning bg-surface-raised text-[11px]">
+        <div className="p-2 border border-warning text-warning bg-surface-raised text-[13px]">
           {state.error}
         </div>
       )}

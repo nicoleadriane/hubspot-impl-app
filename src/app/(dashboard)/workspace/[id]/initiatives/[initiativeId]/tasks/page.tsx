@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Panel } from "@/components/ui/panel";
+import { Table, THead, Th, Td } from "@/components/ui/table";
 import { requireInitiativeMember } from "@/lib/auth/require-initiative-member";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -37,56 +38,56 @@ export default async function InitiativeTasksPage({
   return (
     <Panel title="Tasks">
       <div className="flex items-center justify-between mb-3">
-        <p className="text-text-disabled text-[11px]">
+        <p className="text-text-muted text-[13px]">
           {list.length === 0
             ? "Nenhuma task ainda. Cada task é uma conversa com Claude focada num pedaço da iniciativa."
             : `${list.length} task${list.length === 1 ? "" : "s"} nesta iniciativa.`}
         </p>
         <Link
           href={`/workspace/${workspaceId}/initiatives/${initiativeId}/tasks/new`}
-          className="text-[11px] text-accent underline"
+          className="text-[13px] text-accent font-medium hover:underline"
         >
           + Nova task
         </Link>
       </div>
       {list.length > 0 && (
-        <table className="w-full border border-border-darker">
-          <thead className="bg-surface">
+        <Table>
+          <THead>
             <tr>
               <Th className="w-32">Status</Th>
               <Th>Título</Th>
               <Th className="w-52">Portal</Th>
               <Th className="w-32">Criada em</Th>
             </tr>
-          </thead>
+          </THead>
           <tbody>
             {list.map((t) => (
-              <tr key={t.id} className="border-t border-border-dark">
+              <tr key={t.id} className="border-b border-border last:border-b-0 hover:bg-surface-raised/40">
                 <Td>
                   <TaskStatusBadge status={t.status} />
                 </Td>
                 <Td>
                   <Link
                     href={`/workspace/${workspaceId}/initiatives/${initiativeId}?chat=${t.id}`}
-                    className="text-accent underline"
+                    className="text-accent font-medium hover:underline"
                   >
                     {t.title}
                   </Link>
                 </Td>
-                <Td className="text-[11px]">
+                <Td className="text-[13px]">
                   {t.hubspot_connection_id ? (
                     <PortalCell portal={portalById.get(t.hubspot_connection_id) ?? null} />
                   ) : (
                     <span className="text-warning">sem portal</span>
                   )}
                 </Td>
-                <Td className="text-text-disabled">
+                <Td className="text-text-muted">
                   {new Date(t.created_at).toLocaleDateString("pt-BR")}
                 </Td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       )}
     </Panel>
   );
@@ -108,7 +109,7 @@ function PortalCell({
   if (!portal) return <span className="text-warning">portal removido</span>;
   return (
     <span>
-      <span className="font-bold">
+      <span className="font-semibold">
         {HUBSPOT_PORTAL_TYPE_LABELS[portal.portalType] ?? portal.portalType}
       </span>{" "}
       · {portal.displayName ?? portal.hubDomain ?? `Hub ID ${portal.hubId}`}
@@ -117,26 +118,4 @@ function PortalCell({
   );
 }
 
-function Th({
-  children,
-  className = "",
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <th className={`text-left px-2 py-1 border-b border-border-darker font-bold ${className}`.trim()}>
-      {children}
-    </th>
-  );
-}
 
-function Td({
-  children,
-  className = "",
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return <td className={`px-2 py-1 ${className}`.trim()}>{children}</td>;
-}

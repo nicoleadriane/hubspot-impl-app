@@ -50,10 +50,10 @@ type FileNode = {
 };
 
 const CATEGORY_LABEL: Record<FileCategory, string> = {
-  context: "context",
-  discovery: "discovery",
-  output: "output",
-  "test-data": "test-data",
+  context: "Contexto",
+  discovery: "Discovery",
+  output: "Entregáveis",
+  "test-data": "Dados de teste",
 };
 
 const CATEGORY_HINT: Record<FileCategory, string> = {
@@ -147,7 +147,7 @@ export default async function InitiativeWorkbenchPage({
   return (
     <>
       <ActiveWorkspacePortalSync portal={activeStripPortal} />
-      <div className="grid h-[calc(100vh-104px)] min-h-[640px] min-w-[1180px] grid-cols-[280px_minmax(460px,1fr)_minmax(380px,520px)] gap-2">
+      <div className="grid h-[calc(100vh-104px)] min-h-[640px] min-w-[1180px] grid-cols-[280px_minmax(460px,1fr)_minmax(380px,520px)] gap-4">
       <ExplorerPane
         workspaceId={workspaceId}
         initiativeId={initiativeId}
@@ -164,9 +164,9 @@ export default async function InitiativeWorkbenchPage({
         {activeTask && chatData ? (
           <div className="flex h-full min-h-0 flex-col gap-2">
             <Panel title="Chat">
-              <div className="flex items-start justify-between gap-2 text-[11px]">
+              <div className="flex items-start justify-between gap-2 text-[13px]">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-bold" title={activeTask.title}>
+                  <p className="truncate font-semibold" title={activeTask.title}>
                     {activeTask.title}
                   </p>
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -218,12 +218,12 @@ export default async function InitiativeWorkbenchPage({
           </div>
         ) : (
           <Panel title="Chat">
-            <p className="mb-3 text-[12px] text-text-disabled">
+            <p className="mb-3 text-sm text-text-muted">
               Crie uma task para abrir uma conversa de entrega neste painel.
             </p>
             <Link
               href={`/workspace/${workspaceId}/initiatives/${initiativeId}/tasks/new`}
-              className="text-[11px] text-accent underline"
+              className="text-[13px] text-accent font-medium hover:underline"
             >
               + Nova task
             </Link>
@@ -295,35 +295,35 @@ function ExplorerPane({
   }
 
   return (
-    <aside className="flex min-h-0 flex-col border border-border bg-surface ">
-      <div className="border-b border-b-border-dark px-3 py-2">
-        <Link href={`/workspace/${workspaceId}`} className="text-[11px] text-accent underline">
+    <aside className="flex min-h-0 flex-col rounded-xl border border-border bg-surface">
+      <div className="border-b border-border px-4 py-3">
+        <Link href={`/workspace/${workspaceId}`} className="text-[13px] text-accent font-medium hover:underline">
           ← Workspace
         </Link>
-        <p className="mt-2 truncate text-[12px] font-bold" title={initiativeName}>
+        <p className="mt-2 truncate text-sm font-semibold" title={initiativeName}>
           {initiativeName}
         </p>
-        <span className="mt-1 inline-block border border-border-darker px-1 text-[11px] font-bold">
+        <span className="mt-1 inline-flex rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-accent-soft-text">
           {statusLabel(status)}
         </span>
       </div>
 
-      <nav className="min-h-0 flex-1 overflow-auto p-2 text-[12px]">
-        <ExplorerHeading>PROJECT</ExplorerHeading>
+      <nav className="min-h-0 flex-1 overflow-auto p-3 text-sm">
+        <ExplorerHeading>Projeto</ExplorerHeading>
         <WorkbenchLink href={withQuery(base, { chat: activeTaskId })} active={!activeFileId && !selectedCategory}>
           Visão geral
         </WorkbenchLink>
 
-        <ExplorerHeading>CHATS</ExplorerHeading>
-        <div className="ml-2 border-l border-l-border-dark">
+        <ExplorerHeading>Entregas</ExplorerHeading>
+        <div>
           <WorkbenchLink
             href={`/workspace/${workspaceId}/initiatives/${initiativeId}/tasks/new`}
             active={false}
           >
-            + nova entrega
+            <span className="font-medium text-accent">+ Nova entrega</span>
           </WorkbenchLink>
           {tasks.length === 0 ? (
-            <p className="px-2 py-1 text-[11px] text-text-disabled">Nenhum chat</p>
+            <p className="px-2 py-1 text-[13px] text-text-muted">Nenhum chat</p>
           ) : (
             tasks.map((task) => (
               <WorkbenchLink
@@ -332,14 +332,13 @@ function ExplorerPane({
                 active={task.id === activeTaskId}
                 title={task.title}
               >
-                <span className="text-text-disabled">└ </span>
-                {task.title}
+                                {task.title}
               </WorkbenchLink>
             ))
           )}
         </div>
 
-        <ExplorerHeading>FILES</ExplorerHeading>
+        <ExplorerHeading>Arquivos</ExplorerHeading>
         {FILE_CATEGORIES.map((category) => {
           const categoryFiles = filesByCategory.get(category) ?? [];
           return (
@@ -348,11 +347,11 @@ function ExplorerPane({
                 href={withQuery(base, { chat: activeTaskId, category })}
                 active={selectedCategory === category && !activeFileId}
               >
-                ▾ {CATEGORY_LABEL[category]}
-                <span className="ml-auto text-[10px] opacity-70">{categoryFiles.length}</span>
+                {CATEGORY_LABEL[category]}
+                <span className="ml-auto text-xs opacity-70">{categoryFiles.length}</span>
               </WorkbenchLink>
               {categoryFiles.length > 0 && (
-                <div className="ml-4 border-l border-l-border-dark">
+                <div className="ml-3 border-l border-border pl-1">
                   {categoryFiles.map((file) => (
                     <WorkbenchLink
                       key={file.id}
@@ -360,8 +359,7 @@ function ExplorerPane({
                       active={file.id === activeFileId}
                       title={`${file.name} (${file.mime_type})`}
                     >
-                      <span className="text-text-disabled">└ </span>
-                      {file.name}
+                                            {file.name}
                     </WorkbenchLink>
                   ))}
                 </div>
@@ -389,9 +387,9 @@ function WorkbenchLink({
     <Link
       href={href}
       title={title}
-      className={`flex min-w-0 items-center gap-1 truncate border px-2 py-1 ${
+      className={`flex min-w-0 items-center gap-1 truncate rounded-lg border px-2.5 py-1.5 ${
         active
-          ? "border-border-darker bg-accent font-bold text-accent-text"
+          ? "border-transparent bg-accent-soft font-semibold text-accent-soft-text"
           : "border-transparent hover:bg-surface-raised"
       }`}
     >
@@ -402,7 +400,7 @@ function WorkbenchLink({
 
 function ExplorerHeading({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mt-2 px-2 py-1 text-[10px] font-bold text-text-disabled first:mt-0">
+    <div className="mt-4 px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted first:mt-0">
       {children}
     </div>
   );
@@ -428,23 +426,23 @@ function OverviewPane({
   return (
     <Panel title="Visão geral">
       {description ? (
-        <p className="mb-3 whitespace-pre-wrap text-[12px] text-text-secondary">
+        <p className="mb-3 whitespace-pre-wrap text-sm text-text-secondary">
           {description}
         </p>
       ) : (
-        <p className="mb-3 text-[12px] text-text-disabled">
+        <p className="mb-3 text-sm text-text-muted">
           Use esta iniciativa como um projeto: cada chat é uma entrega específica, e os
           arquivos registram entradas, discovery, outputs e dados de teste.
         </p>
       )}
-      <div className="mb-3 grid grid-cols-[96px_1fr] gap-x-2 gap-y-1 border-y border-y-border-dark py-2 text-[11px]">
-        <span className="text-text-disabled">Portal inicial</span>
+      <div className="mb-3 grid grid-cols-[96px_1fr] gap-x-2 gap-y-1 border-y border-border py-2 text-[13px]">
+        <span className="text-text-muted">Portal inicial</span>
         {portal ? (
           <span>
-            <span className="font-bold">
+            <span className="font-semibold">
               {portal.displayName ?? portal.hubDomain ?? `Hub ID ${portal.hubId}`}
             </span>{" "}
-            <span className="text-text-disabled">
+            <span className="text-text-muted">
               ({HUBSPOT_PORTAL_TYPE_LABELS[portal.portalType] ?? portal.portalType})
             </span>
           </span>
@@ -479,8 +477,8 @@ function CategoryPane({
   const base = `/workspace/${workspaceId}/initiatives/${initiativeId}`;
   return (
     <Panel title={CATEGORY_LABEL[category]}>
-      <p className="mb-3 text-[11px] text-text-disabled">{CATEGORY_HINT[category]}</p>
-      <div className="mb-3 border-b border-b-border-dark pb-3">
+      <p className="mb-3 text-[13px] text-text-muted">{CATEGORY_HINT[category]}</p>
+      <div className="mb-3 border-b border-b-border pb-3">
         <UploadInitiativeFileForm
           workspaceId={workspaceId}
           initiativeId={initiativeId}
@@ -488,22 +486,22 @@ function CategoryPane({
         />
       </div>
       {files.length === 0 ? (
-        <p className="text-[12px] text-text-disabled">Nenhum arquivo nesta pasta.</p>
+        <p className="text-sm text-text-muted">Nenhum arquivo nesta pasta.</p>
       ) : (
         <div className="space-y-1">
           {files.map((file) => (
             <div
               key={file.id}
-              className="grid grid-cols-[1fr_72px_86px] items-center gap-2 border border-border-dark px-2 py-1 text-[11px] hover:bg-surface-raised"
+              className="grid grid-cols-[1fr_72px_86px] items-center gap-2 rounded-lg border border-border px-3 py-2 text-[13px] hover:bg-surface-raised"
             >
               <Link
                 href={withQuery(base, { chat: activeTaskId, file: file.id })}
-                className="truncate text-accent underline"
+                className="truncate text-accent font-medium hover:underline"
                 title={file.name}
               >
                 {file.name}
               </Link>
-              <span className="font-mono text-text-disabled">{formatBytes(file.size_bytes)}</span>
+              <span className="font-mono text-text-muted">{formatBytes(file.size_bytes)}</span>
               <DeleteInitiativeFileButton
                 workspaceId={workspaceId}
                 initiativeId={initiativeId}
@@ -530,16 +528,16 @@ function FilePane({
 }) {
   return (
     <Panel title={file.name}>
-      <div className="mb-3 grid grid-cols-[80px_1fr] gap-x-2 gap-y-1 border-b border-b-border-dark pb-3 text-[11px]">
-        <span className="text-text-disabled">Tipo</span>
+      <div className="mb-3 grid grid-cols-[80px_1fr] gap-x-2 gap-y-1 border-b border-b-border pb-3 text-[13px]">
+        <span className="text-text-muted">Tipo</span>
         <span className="font-mono">{file.mime_type}</span>
-        <span className="text-text-disabled">Pasta</span>
+        <span className="text-text-muted">Pasta</span>
         <span>{file.category}</span>
-        <span className="text-text-disabled">Tamanho</span>
+        <span className="text-text-muted">Tamanho</span>
         <span>{formatBytes(file.size_bytes)}</span>
-        <span className="text-text-disabled">Enviado</span>
+        <span className="text-text-muted">Enviado</span>
         <span>{new Date(file.uploaded_at).toLocaleString("pt-BR")}</span>
-        <span className="text-text-disabled">Ações</span>
+        <span className="text-text-muted">Ações</span>
         <span>
           <DeleteInitiativeFileButton
             workspaceId={workspaceId}
@@ -550,11 +548,11 @@ function FilePane({
       </div>
 
       {preview?.kind === "text" ? (
-        <pre className="max-h-[calc(100vh-320px)] overflow-auto whitespace-pre-wrap border border-border-dark bg-bg p-2 font-mono text-[11px] leading-snug">
+        <pre className="max-h-[calc(100vh-320px)] overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-bg p-3 font-mono text-[13px] leading-snug">
           {preview.text}
         </pre>
       ) : (
-        <div className="border border-border-dark bg-surface-raised p-3 text-[12px] text-text-disabled">
+        <div className="rounded-lg border border-border bg-surface-raised p-3 text-sm text-text-muted">
           Preview inline ainda não disponível para este tipo de arquivo. Claude pode ler
           o arquivo pelo catálogo quando você pedir no chat.
         </div>

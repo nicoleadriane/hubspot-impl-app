@@ -120,11 +120,11 @@ export function InitiativeActions({
   }
 
   return (
-    <div className="space-y-3 text-[11px]">
+    <div className="space-y-3 text-[13px]">
       {/* ─── Status ────────────────────────────────────────────────────── */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-1">
-          <span className="text-text-disabled">Status:</span>
+          <span className="text-text-muted">Status:</span>
           {statuses.map((s) => (
             <form key={s.value} action={updateAction} className="inline">
               <input type="hidden" name="workspaceId" value={workspaceId} />
@@ -135,8 +135,8 @@ export function InitiativeActions({
                 disabled={updatePending || status === s.value}
                 className={`px-2 py-0.5 border ${
                   status === s.value
-                    ? "bg-accent text-accent-text border-border-darker font-bold"
-                    : "bg-surface-raised border-border-darker hover:bg-surface"
+                    ? "bg-accent-soft text-accent-soft-text border-transparent font-semibold"
+                    : "bg-surface border-border hover:bg-surface-raised"
                 } disabled:cursor-default`}
               >
                 {s.label}
@@ -159,7 +159,7 @@ export function InitiativeActions({
               <button
                 type="button"
                 onClick={() => setConfirmDelete(false)}
-                className="text-text-disabled underline"
+                className="text-text-muted underline"
               >
                 cancelar
               </button>
@@ -177,9 +177,9 @@ export function InitiativeActions({
       </div>
 
       {/* ─── Provider + default model ──────────────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-t-border-dark">
+      <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-t-border">
         <div className="flex items-center gap-1">
-          <span className="text-text-disabled">Provider:</span>
+          <span className="text-text-muted">Provider:</span>
           <select
             value={providerLocal}
             onChange={onProviderChange}
@@ -196,7 +196,7 @@ export function InitiativeActions({
         </div>
 
         <div className="flex items-center gap-1">
-          <span className="text-text-disabled">Modelo padrão:</span>
+          <span className="text-text-muted">Modelo padrão:</span>
           <select
             value={modelLocal}
             onChange={onModelChange}
@@ -212,7 +212,7 @@ export function InitiativeActions({
           </select>
         </div>
 
-        <span className="text-text-disabled">
+        <span className="text-text-muted">
           (tasks novas herdam; cada task pode mudar o modelo)
         </span>
       </div>
@@ -224,10 +224,10 @@ export function InitiativeActions({
           onClick={cancelProviderChange}
         >
           <div
-            className="bg-surface border border-border p-4 max-w-md text-[12px] space-y-3"
+            className="bg-surface border border-border p-4 max-w-md text-sm space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
-            <p className="font-bold">
+            <p className="font-semibold">
               ⚠️ Mudar provider de{" "}
               <code>{PROVIDER_LABELS[providerLocal]}</code> para{" "}
               <code>{PROVIDER_LABELS[pendingProvider]}</code>
@@ -253,7 +253,7 @@ export function InitiativeActions({
                 type="button"
                 onClick={cancelProviderChange}
                 disabled={savingProvider}
-                className="px-3 py-1 border border-border-darker bg-surface-raised hover:bg-surface"
+                className="h-9 px-3.5 rounded-lg border border-border-strong bg-surface font-medium hover:bg-surface-raised"
               >
                 Cancelar
               </button>

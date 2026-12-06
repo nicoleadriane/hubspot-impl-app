@@ -50,9 +50,9 @@ export function WorkspacePortalStrip({
   }, [defaultPortal]);
 
   return (
-    <div className="sticky top-0 z-30 bg-surface border border-border-darker px-3 py-1.5 flex items-center justify-between text-[11px] shadow-sm">
+    <div className="sticky top-0 z-30 bg-surface border border-border rounded-xl px-4 py-2 flex items-center justify-between text-[13px] shadow-sm">
       <div className="flex items-center gap-2 min-w-0">
-        <span className="text-text-disabled shrink-0">Portal HubSpot:</span>
+        <span className="text-text-muted shrink-0">Portal HubSpot:</span>
         <span
           className="font-semibold truncate"
           title={`${portal.typeLabel} · ${portal.label} · Hub ID ${portal.hubId}`}
@@ -64,7 +64,7 @@ export function WorkspacePortalStrip({
         href={`https://app.hubspot.com/contacts/${portal.hubId}`}
         target="_blank"
         rel="noopener noreferrer"
-        className="shrink-0 ml-3 px-2 py-0.5 bg-surface-raised border border-border-darker hover:bg-accent hover:text-accent-text"
+        className="shrink-0 ml-3 h-8 px-3 rounded-lg bg-surface border border-border-strong font-medium hover:bg-surface-raised"
       >
         Abrir portal HubSpot ↗
       </a>

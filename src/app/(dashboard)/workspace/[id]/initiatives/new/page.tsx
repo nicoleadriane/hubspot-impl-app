@@ -32,26 +32,26 @@ export default async function NewInitiativePage({
   return (
     <div className="space-y-4 w-full max-w-2xl">
       <Panel title="Nova iniciativa">
-        <p className="text-text-disabled text-[11px] mb-3">
+        <p className="text-text-muted text-[13px] mb-3">
           Cliente: <strong>{workspace.name}</strong>
         </p>
         {hasActivePortal ? (
           <NewInitiativeForm workspaceId={workspace.id} portals={portalOptions} />
         ) : (
-          <div className="p-3 border border-warning bg-surface-raised text-[12px]">
-            <p className="font-bold text-warning mb-2">
+          <div className="p-3 border border-warning bg-surface-raised text-sm">
+            <p className="font-semibold text-warning mb-2">
               Conecte um portal HubSpot antes de criar uma iniciativa.
             </p>
-            <p className="text-text-disabled">
+            <p className="text-text-muted">
               Toda iniciativa precisa ter um portal de trabalho inicial deste
               cliente. Volte para o cliente e conecte produção ou sandbox.
             </p>
           </div>
         )}
-        <div className="mt-3 pt-3 border-t border-t-border-dark">
+        <div className="mt-3 pt-3 border-t border-t-border">
           <Link
             href={`/workspace/${workspace.id}`}
-            className="text-[11px] text-accent underline"
+            className="text-[13px] text-accent font-medium hover:underline"
           >
             ← Voltar para o cliente
           </Link>

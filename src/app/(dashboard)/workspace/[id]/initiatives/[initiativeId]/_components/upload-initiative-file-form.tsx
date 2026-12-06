@@ -47,7 +47,7 @@ export function UploadInitiativeFileForm({
         {pending ? "Enviando..." : "Enviar selecionados"}
       </Button>
       {state.error && (
-        <span className="text-warning text-[11px] basis-full">{state.error}</span>
+        <span className="text-warning text-[13px] basis-full">{state.error}</span>
       )}
     </form>
   );

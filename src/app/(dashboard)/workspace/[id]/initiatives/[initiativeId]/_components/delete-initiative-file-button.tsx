@@ -37,7 +37,7 @@ export function DeleteInitiativeFileButton({
       <button
         type="submit"
         disabled={pending}
-        className="border border-border-darker bg-surface-raised px-2 py-0.5 text-[11px] text-warning underline hover:bg-bg disabled:opacity-50"
+        className="inline-flex h-8 items-center rounded-lg px-2.5 text-[13px] font-medium text-danger hover:bg-danger-soft disabled:opacity-50"
         title={state.error ?? undefined}
       >
         {pending ? "…" : label}

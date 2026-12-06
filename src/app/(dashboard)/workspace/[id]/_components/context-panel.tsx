@@ -32,19 +32,19 @@ export function ContextPanel({
   return (
     <div className="space-y-2">
       {stale ? (
-        <p className="text-text-disabled text-[11px]">
+        <p className="text-text-muted text-[13px]">
           Conforme você conversa, Claude vai anotar fatos duráveis do cliente aqui.
           Por enquanto este é só o template inicial.
         </p>
       ) : (
-        <p className="text-text-disabled text-[11px]">
+        <p className="text-text-muted text-[13px]">
           Atualizado em {formatDateTime(contextUpdatedAt)}
           {originatingTask && (
             <>
               {" · via task "}
               <Link
                 href={`/workspace/${workspaceId}/initiatives/${originatingTask.initiativeId}?chat=${originatingTask.id}`}
-                className="text-accent underline"
+                className="text-accent font-medium hover:underline"
               >
                 {originatingTask.title}
               </Link>
@@ -55,9 +55,9 @@ export function ContextPanel({
 
       <div className="px-3 py-2 bg-bg border border-border max-h-[420px] overflow-y-auto">
         {body.trim().length === 0 ? (
-          <p className="text-text-disabled text-[11px]">(vazio)</p>
+          <p className="text-text-muted text-[13px]">(vazio)</p>
         ) : (
-          <div className="prose-chat text-[12px] leading-snug">
+          <div className="prose-chat text-sm leading-snug">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{body}</ReactMarkdown>
           </div>
         )}

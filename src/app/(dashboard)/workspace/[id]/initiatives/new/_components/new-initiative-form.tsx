@@ -45,7 +45,7 @@ export function NewInitiativeForm({
       <input type="hidden" name="workspaceId" value={workspaceId} />
 
       <label className="block">
-        <span className="text-[11px] mb-1 block">Nome</span>
+        <span className="text-[13px] mb-1 block">Nome</span>
         <input
           name="name"
           maxLength={120}
@@ -57,8 +57,8 @@ export function NewInitiativeForm({
       </label>
 
       <label className="block">
-        <span className="text-[11px] mb-1 block">
-          Descrição <span className="text-text-disabled">(opcional)</span>
+        <span className="text-[13px] mb-1 block">
+          Descrição <span className="text-text-muted">(opcional)</span>
         </span>
         <textarea
           name="description"
@@ -69,15 +69,15 @@ export function NewInitiativeForm({
       </label>
 
       {singlePortal ? (
-        <div className="border border-border-dark bg-surface-raised p-2 text-[11px]">
+        <div className="rounded-lg border border-border bg-surface-raised p-2 text-[13px]">
           <input type="hidden" name="hubspotConnectionId" value={singlePortal.id} />
-          <span className="font-bold">Portal inicial:</span>{" "}
+          <span className="font-semibold">Portal inicial:</span>{" "}
           <span>{singlePortal.label}</span>{" "}
-          <span className="text-text-disabled">({singlePortal.typeLabel})</span>
+          <span className="text-text-muted">({singlePortal.typeLabel})</span>
         </div>
       ) : (
         <label className="block">
-          <span className="text-[11px] mb-1 block">Portal inicial</span>
+          <span className="text-[13px] mb-1 block">Portal inicial</span>
           <select
             name="hubspotConnectionId"
             required
@@ -91,7 +91,7 @@ export function NewInitiativeForm({
               </option>
             ))}
           </select>
-          <span className="mt-1 block text-[10px] text-text-disabled">
+          <span className="mt-1 block text-xs text-text-muted">
             A iniciativa pertence ao cliente; este portal é só o ambiente inicial de trabalho.
           </span>
         </label>
@@ -99,7 +99,7 @@ export function NewInitiativeForm({
 
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
-          <span className="text-[11px] mb-1 block">Provider de IA</span>
+          <span className="text-[13px] mb-1 block">Provider de IA</span>
           <select
             name="preferred_provider"
             value={provider}
@@ -120,8 +120,8 @@ export function NewInitiativeForm({
         </label>
 
         <label className="block">
-          <span className="text-[11px] mb-1 block">
-            Modelo padrão <span className="text-text-disabled">(pra novas tasks)</span>
+          <span className="text-[13px] mb-1 block">
+            Modelo padrão <span className="text-text-muted">(pra novas tasks)</span>
           </span>
           <select
             name="default_model"
@@ -140,7 +140,7 @@ export function NewInitiativeForm({
       </div>
 
       {!state.ok && state.error && (
-        <div className="p-2 border border-warning text-warning bg-surface-raised text-[11px]">
+        <div className="p-2 border border-warning text-warning bg-surface-raised text-[13px]">
           {state.error}
         </div>
       )}

@@ -21,7 +21,7 @@ export function DeleteContextButton({
       <button
         type="submit"
         disabled={pending}
-        className="text-text-disabled hover:text-warning underline disabled:no-underline"
+        className="text-text-muted hover:text-warning underline disabled:no-underline"
         title={state.error ?? "Remover"}
       >
         {pending ? "Removendo…" : "remover"}
