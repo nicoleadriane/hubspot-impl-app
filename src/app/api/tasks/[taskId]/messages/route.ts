@@ -18,6 +18,7 @@ import {
   HUBSPOT_PORTAL_TYPE_LABELS,
   getActiveHubspotPortal,
 } from "@/lib/workspace/hubspot-portals";
+import { isTaskKickoff } from "@/lib/claude/task-kickoff";
 
 // =============================================================================
 // POST /api/tasks/[taskId]/messages
@@ -115,6 +116,13 @@ export async function POST(req: NextRequest, { params }: RouteContext): Promise<
     .select("role, content")
     .eq("task_id", taskId)
     .order("created_at", { ascending: true });
+
+  // Automatic scope kickoff only starts an EMPTY chat. Reopening the Task,
+  // a second tab or a retry after the first message landed never re-sends it
+  // (and never spends another model call).
+  if (isTaskKickoff(userMetadata) && (existingMessages?.length ?? 0) > 0) {
+    return new Response("Conversa já iniciada.", { status: 409 });
+  }
 
   let userMsgRow: { id: string } | null = null;
   let userBlocks: Anthropic.Messages.ContentBlockParam[] = [];

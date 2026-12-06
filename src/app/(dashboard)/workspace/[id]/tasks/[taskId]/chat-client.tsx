@@ -1,13 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   MAX_CHAT_IMAGES,
   MAX_CHAT_IMAGE_BYTES,
   isChatImageMediaType,
   type ChatImageAttachment,
 } from "@/lib/claude/image-attachments";
+import { TASK_KICKOFF_SOURCE } from "@/lib/claude/task-kickoff";
 import { ChatInput } from "./chat-input";
 import { MessageList } from "./message-list";
 import { TemplatesDrawer, type DrawerContextFile } from "./templates-drawer";
@@ -40,6 +41,9 @@ type Props = {
     hubId: string;
     multiplePortals: boolean;
   } | null;
+  // First message built from the Task scope. Sent automatically once, only
+  // while the chat is empty (the API also rejects it if a message exists).
+  kickoffMessage?: string | null;
 };
 
 export function ChatClient({
@@ -49,6 +53,7 @@ export function ChatClient({
   approvalsByToolUseId,
   contextFiles,
   approvalTargetPortal,
+  kickoffMessage = null,
 }: Props) {
   const router = useRouter();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -95,6 +100,18 @@ export function ChatClient({
     },
     [sendMessage],
   );
+
+  // Auto-start an empty Task with its scope. The ref guards against React
+  // re-running the effect (e.g. Strict Mode) within the same page view.
+  const kickoffSentRef = useRef(false);
+  useEffect(() => {
+    if (kickoffSentRef.current) return;
+    if (!kickoffMessage || messages.length > 0 || phase !== "idle") return;
+    kickoffSentRef.current = true;
+    // Deferred: the send starts a network request (external system), not a
+    // render-derived state update.
+    queueMicrotask(() => dispatchSend(kickoffMessage, { source: TASK_KICKOFF_SOURCE }));
+  }, [kickoffMessage, messages.length, phase, dispatchSend]);
 
   const updateInput = useCallback((next: string) => {
     setInputValue(next);
