@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { FileText, FolderOpen, X } from "lucide-react";
 import { Panel } from "@/components/ui/panel";
+import { buttonClasses } from "@/components/ui/button";
 import { requireInitiativeMember } from "@/lib/auth/require-initiative-member";
 import { getToolUses } from "@/lib/claude/message-blocks";
 import { pairApprovalsWithMessages } from "@/lib/claude/write-approval-gate";
@@ -29,7 +31,11 @@ import { UploadInitiativeFileForm } from "./_components/upload-initiative-file-f
 import { DeleteInitiativeFileButton } from "./_components/delete-initiative-file-button";
 
 type Params = { id: string; initiativeId: string };
-type SearchParams = { chat?: string; file?: string; category?: string };
+type SearchParams = { chat?: string; file?: string; category?: string; panel?: string };
+
+// Side panel next to the chat. Hidden by default so the chat gets the full
+// width; opened by "Arquivos do chat", "Visão geral" or picking a file/folder.
+type SidePanel = "files" | "overview";
 
 type TaskNode = {
   id: string;
@@ -134,6 +140,15 @@ export default async function InitiativeWorkbenchPage({
       ? (query.category as FileCategory)
       : null;
 
+  const sidePanel: SidePanel | null =
+    query.panel === "files" || query.panel === "overview" ? query.panel : null;
+  // Without a task there is no chat to widen: keep the overview visible.
+  const showSide = Boolean(activeFile || selectedCategory || sidePanel || !activeTask);
+  const base = `/workspace/${workspaceId}/initiatives/${initiativeId}`;
+  const closeSideHref = withQuery(base, { chat: activeTask?.id ?? null });
+  const filesPanelHref =
+    sidePanel === "files" ? closeSideHref : withQuery(base, { chat: activeTask?.id ?? null, panel: "files" });
+
   const chatData = activeTask
     ? await loadChatData({
         supabase,
@@ -147,7 +162,13 @@ export default async function InitiativeWorkbenchPage({
   return (
     <>
       <ActiveWorkspacePortalSync portal={activeStripPortal} />
-      <div className="grid h-[calc(100vh-104px)] min-h-[640px] min-w-[1180px] grid-cols-[280px_minmax(460px,1fr)_minmax(380px,520px)] gap-4">
+      <div
+        className={`grid h-[calc(100vh-104px)] min-h-[640px] gap-4 ${
+          showSide
+            ? "min-w-[1180px] grid-cols-[280px_minmax(460px,1fr)_minmax(360px,480px)]"
+            : "min-w-[900px] grid-cols-[280px_minmax(560px,1fr)]"
+        }`}
+      >
       <ExplorerPane
         workspaceId={workspaceId}
         initiativeId={initiativeId}
@@ -158,6 +179,7 @@ export default async function InitiativeWorkbenchPage({
         activeTaskId={activeTask?.id ?? null}
         activeFileId={activeFile?.id ?? null}
         selectedCategory={selectedCategory}
+        overviewOpen={sidePanel === "overview" || (!activeFile && !selectedCategory && !activeTask)}
       />
 
       <section className="min-w-0 overflow-hidden">
@@ -166,9 +188,24 @@ export default async function InitiativeWorkbenchPage({
             <div className="rounded-xl border border-border bg-surface px-5 py-3.5">
               <div className="flex items-start justify-between gap-2 text-[13px]">
                 <div className="min-w-0 flex-1">
-                  <h1 className="truncate text-base font-semibold" title={activeTask.title}>
-                    {activeTask.title}
-                  </h1>
+                  <div className="flex items-center justify-between gap-3">
+                    <h1 className="truncate text-base font-semibold" title={activeTask.title}>
+                      {activeTask.title}
+                    </h1>
+                    <Link
+                      href={filesPanelHref}
+                      aria-pressed={sidePanel === "files"}
+                      className={buttonClasses({
+                        size: "sm",
+                        variant: sidePanel === "files" ? "primary" : "secondary",
+                        className: "shrink-0",
+                      })}
+                    >
+                      <FolderOpen size={15} aria-hidden />
+                      Arquivos do chat
+                      <span className="text-xs opacity-75">{files.length}</span>
+                    </Link>
+                  </div>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <TaskStatusSelector
                       workspaceId={workspaceId}
@@ -231,7 +268,18 @@ export default async function InitiativeWorkbenchPage({
         )}
       </section>
 
-      <section className="min-w-0 overflow-auto">
+      {showSide && (
+      <section className="relative min-w-0 overflow-auto [&_h2]:pr-8">
+        {activeTask && (
+          <Link
+            href={closeSideHref}
+            aria-label="Fechar painel"
+            title="Fechar painel"
+            className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-lg text-text-muted hover:bg-surface-raised hover:text-text-primary"
+          >
+            <X size={16} aria-hidden />
+          </Link>
+        )}
         {activeFile ? (
           <FilePane
             workspaceId={workspaceId}
@@ -247,6 +295,13 @@ export default async function InitiativeWorkbenchPage({
             category={selectedCategory}
             files={files.filter((file) => file.category === selectedCategory)}
           />
+        ) : sidePanel === "files" ? (
+          <FilesPane
+            workspaceId={workspaceId}
+            initiativeId={initiativeId}
+            activeTaskId={activeTask?.id ?? null}
+            files={files}
+          />
         ) : (
           <OverviewPane
             workspaceId={workspaceId}
@@ -259,6 +314,7 @@ export default async function InitiativeWorkbenchPage({
           />
         )}
       </section>
+      )}
       </div>
     </>
   );
@@ -274,6 +330,7 @@ function ExplorerPane({
   activeTaskId,
   activeFileId,
   selectedCategory,
+  overviewOpen,
 }: {
   workspaceId: string;
   initiativeId: string;
@@ -284,6 +341,7 @@ function ExplorerPane({
   activeTaskId: string | null;
   activeFileId: string | null;
   selectedCategory: FileCategory | null;
+  overviewOpen: boolean;
 }) {
   const base = `/workspace/${workspaceId}/initiatives/${initiativeId}`;
   const filesByCategory = new Map<FileCategory, FileNode[]>();
@@ -310,7 +368,7 @@ function ExplorerPane({
 
       <nav className="min-h-0 flex-1 overflow-auto p-3 text-sm">
         <ExplorerHeading>Projeto</ExplorerHeading>
-        <WorkbenchLink href={withQuery(base, { chat: activeTaskId })} active={!activeFileId && !selectedCategory}>
+        <WorkbenchLink href={withQuery(base, { chat: activeTaskId, panel: "overview" })} active={overviewOpen}>
           Visão geral
         </WorkbenchLink>
 
@@ -426,7 +484,7 @@ function OverviewPane({
   return (
     <Panel title="Visão geral">
       {description ? (
-        <p className="mb-3 whitespace-pre-wrap text-sm text-text-secondary">
+        <p className="mb-3 whitespace-pre-wrap text-sm text-text-muted">
           {description}
         </p>
       ) : (
@@ -457,6 +515,74 @@ function OverviewPane({
         preferredProvider={preferredProvider}
         defaultModel={defaultModel}
       />
+    </Panel>
+  );
+}
+
+function FilesPane({
+  workspaceId,
+  initiativeId,
+  activeTaskId,
+  files,
+}: {
+  workspaceId: string;
+  initiativeId: string;
+  activeTaskId: string | null;
+  files: FileNode[];
+}) {
+  const base = `/workspace/${workspaceId}/initiatives/${initiativeId}`;
+  return (
+    <Panel
+      title="Arquivos do chat"
+      description="Arquivos desta iniciativa que o Claude pode ler nas entregas."
+    >
+      {files.length === 0 ? (
+        <p className="text-sm text-text-muted">
+          Nenhum arquivo ainda. Envie pelas pastas na lateral (Contexto, Discovery, Entregáveis,
+          Dados de teste).
+        </p>
+      ) : (
+        <div className="space-y-5">
+          {FILE_CATEGORIES.map((category) => {
+            const categoryFiles = files.filter((file) => file.category === category);
+            if (categoryFiles.length === 0) return null;
+            return (
+              <div key={category}>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                    {CATEGORY_LABEL[category]}
+                  </span>
+                  <Link
+                    href={withQuery(base, { chat: activeTaskId, category })}
+                    className="text-xs font-medium text-accent hover:underline"
+                  >
+                    Ver pasta
+                  </Link>
+                </div>
+                <ul className="divide-y divide-border rounded-lg border border-border">
+                  {categoryFiles.map((file) => (
+                    <li key={file.id}>
+                      <Link
+                        href={withQuery(base, { chat: activeTaskId, file: file.id })}
+                        className="flex items-center justify-between gap-3 px-3 py-2 text-[13px] hover:bg-surface-raised/50"
+                        title={file.name}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <FileText size={15} aria-hidden className="shrink-0 text-text-muted" />
+                          <span className="truncate">{file.name}</span>
+                        </span>
+                        <span className="shrink-0 text-xs text-text-muted">
+                          {formatBytes(file.size_bytes)}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </Panel>
   );
 }
@@ -638,12 +764,18 @@ function isLastTurnIncomplete(messages: MessageRow[]): boolean {
 
 function withQuery(
   base: string,
-  values: { chat?: string | null; file?: string | null; category?: string | null },
+  values: {
+    chat?: string | null;
+    file?: string | null;
+    category?: string | null;
+    panel?: SidePanel | null;
+  },
 ) {
   const params = new URLSearchParams();
   if (values.chat) params.set("chat", values.chat);
   if (values.file) params.set("file", values.file);
   if (values.category && !values.file) params.set("category", values.category);
+  if (values.panel && !values.file && !values.category) params.set("panel", values.panel);
   const qs = params.toString();
   return qs ? `${base}?${qs}` : base;
 }
