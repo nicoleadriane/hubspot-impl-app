@@ -83,54 +83,61 @@
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-html,
-body {
-  background: var(--bg);
-  color: var(--text-primary);
-  font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-}
+/*
+ * Element defaults live in @layer base so Tailwind utilities (layered) can
+ * override them per element (e.g. a borderless textarea inside a composer).
+ * Unlayered rules would always win over utilities in Tailwind v4.
+ */
+@layer base {
+  html,
+  body {
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
 
-button {
-  font-family: inherit;
-  font-size: inherit;
-}
+  button {
+    font-family: inherit;
+    font-size: inherit;
+  }
 
-input,
-textarea,
-select {
-  font-family: inherit;
-  font-size: inherit;
-  background: var(--surface);
-  color: var(--text-primary);
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  padding: 6px 10px;
-  outline: none;
-  transition: border-color 120ms, box-shadow 120ms;
-}
+  input,
+  textarea,
+  select {
+    font-family: inherit;
+    font-size: inherit;
+    background: var(--surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 6px 10px;
+    outline: none;
+    transition: border-color 120ms, box-shadow 120ms;
+  }
 
-input[type="checkbox"],
-input[type="radio"] {
-  padding: 0;
-  accent-color: var(--accent);
-}
+  input[type="checkbox"],
+  input[type="radio"] {
+    padding: 0;
+    accent-color: var(--accent);
+  }
 
-input:focus,
-textarea:focus,
-select:focus {
-  border-color: var(--focus-ring);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 20%, transparent);
-}
+  input:focus,
+  textarea:focus,
+  select:focus {
+    border-color: var(--focus-ring);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 20%, transparent);
+  }
 
-:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
 
-::placeholder {
-  color: var(--text-muted);
-  opacity: 0.8;
+  ::placeholder {
+    color: var(--text-muted);
+    opacity: 0.8;
+  }
 }
