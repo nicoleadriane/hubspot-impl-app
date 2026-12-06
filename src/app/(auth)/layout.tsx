@@ -1,5 +1,5 @@
+import Link from "next/link";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
-import { BackButton } from "@/components/ui/nav-buttons";
 
 export default function AuthLayout({
   children,
@@ -8,10 +8,13 @@ export default function AuthLayout({
 }) {
   return (
     <div className="min-h-screen bg-bg flex items-center justify-center p-4 relative">
-      <div className="absolute top-3 left-3">
-        <BackButton />
-      </div>
-      <div className="absolute top-3 right-3">
+      <Link
+        href="/"
+        className="absolute top-4 left-4 text-sm text-text-muted hover:text-text-primary"
+      >
+        ← Início
+      </Link>
+      <div className="absolute top-4 right-4">
         <ThemeToggle />
       </div>
       {children}

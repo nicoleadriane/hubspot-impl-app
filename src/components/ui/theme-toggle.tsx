@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { Button } from "@/components/ui/button";
+import { Moon, Sun } from "lucide-react";
 
 type Theme = "light" | "dark";
 
@@ -31,9 +31,17 @@ export function ThemeToggle() {
     localStorage.setItem("theme", next);
   };
 
+  const label = theme === "light" ? "Mudar para tema escuro" : "Mudar para tema claro";
+
   return (
-    <Button type="button" onClick={toggle} aria-label="Toggle theme">
-      {theme === "light" ? "☀ Light" : "☾ Dark"}
-    </Button>
+    <button
+      type="button"
+      onClick={toggle}
+      aria-label={label}
+      title={label}
+      className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-surface text-text-muted hover:bg-surface-raised hover:text-text-primary transition-colors"
+    >
+      {theme === "light" ? <Moon size={16} aria-hidden /> : <Sun size={16} aria-hidden />}
+    </button>
   );
 }

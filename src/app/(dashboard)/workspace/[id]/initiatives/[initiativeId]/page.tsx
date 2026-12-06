@@ -147,7 +147,7 @@ export default async function InitiativeWorkbenchPage({
   return (
     <>
       <ActiveWorkspacePortalSync portal={activeStripPortal} />
-      <div className="grid h-[calc(100vh-144px)] min-h-[640px] min-w-[1180px] grid-cols-[280px_minmax(460px,1fr)_minmax(380px,520px)] gap-2">
+      <div className="grid h-[calc(100vh-104px)] min-h-[640px] min-w-[1180px] grid-cols-[280px_minmax(460px,1fr)_minmax(380px,520px)] gap-2">
       <ExplorerPane
         workspaceId={workspaceId}
         initiativeId={initiativeId}
