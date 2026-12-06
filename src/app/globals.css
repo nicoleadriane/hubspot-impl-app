@@ -4,9 +4,8 @@
  * Design tokens — see docs/adr/0009-modern-visual-direction.md.
  *
  * Neutral light base, white cards, one accent, soft status colors.
- * Legacy token names (surface-raised, border-light/dark/darker,
- * text-disabled) are kept so existing screens keep working while each
- * screen is migrated; they now point at the modern palette.
+ * Legacy Windows 95 aliases (border-light/dark/darker, text-disabled) were
+ * removed once every screen moved to the new tokens.
  */
 :root {
   --bg: #f6f7f9; /* page background */
@@ -14,12 +13,8 @@
   --surface-raised: #f2f4f7; /* subtle fills: hover, secondary areas */
   --border: #e4e7ec;
   --border-strong: #d0d5dd;
-  --border-light: var(--border);
-  --border-dark: var(--border);
-  --border-darker: var(--border-strong);
   --text-primary: #1d2433;
   --text-muted: #5b6474;
-  --text-disabled: var(--text-muted);
   --accent: #4558d6;
   --accent-hover: #3747b8;
   --accent-text: #ffffff;
@@ -62,12 +57,8 @@
   --color-surface-raised: var(--surface-raised);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
-  --color-border-light: var(--border-light);
-  --color-border-dark: var(--border-dark);
-  --color-border-darker: var(--border-darker);
   --color-text-primary: var(--text-primary);
   --color-text-muted: var(--text-muted);
-  --color-text-disabled: var(--text-disabled);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-text: var(--accent-text);
@@ -139,5 +130,15 @@
   ::placeholder {
     color: var(--text-muted);
     opacity: 0.8;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
